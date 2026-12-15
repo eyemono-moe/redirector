@@ -8,7 +8,11 @@ import {
 	TEAM_DOMAIN,
 } from "./accessToken";
 
-const assetsFetch = vi.fn(async () => new Response("dashboard"));
+const assetsFetch = vi.fn(async (req: Request) =>
+	["/admin/", "/admin/assets/index.js"].includes(new URL(req.url).pathname)
+		? new Response("dashboard")
+		: new Response("not found", { status: 404 }),
+);
 const testEnv = {
 	...env,
 	TEAM_DOMAIN,
@@ -103,6 +107,7 @@ describe("Cloudflare Access", () => {
 			"/admin/",
 			"/admin/index.html",
 			"/admin/assets/index.js",
+			"/admin/qr/some-id",
 			"/%61dmin/",
 			"/api/me",
 			"/api/redirects",
@@ -133,13 +138,24 @@ describe("Cloudflare Access", () => {
 			expect(res.status).toBe(403);
 		});
 
-		it("should serve the dashboard to authenticated users", async () => {
-			const res = await request("/admin/", {
+		it.each([
+			"/admin/",
+			"/admin/qr/some-id",
+		])("should serve the dashboard at %s to authenticated users", async (path) => {
+			const res = await request(path, {
 				"Cf-Access-Jwt-Assertion": await signAccessToken(),
 			});
 
 			expect(res.status).toBe(200);
 			expect(await res.text()).toBe("dashboard");
+		});
+
+		it("should not serve the dashboard in place of a missing asset", async () => {
+			const res = await request("/admin/assets/old.js", {
+				"Cf-Access-Jwt-Assertion": await signAccessToken(),
+			});
+
+			expect(res.status).toBe(404);
 		});
 
 		it.each([

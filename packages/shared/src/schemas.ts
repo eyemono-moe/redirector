@@ -15,7 +15,8 @@ export const RedirectIdSchema = v.pipe(
 export const DestinationUrlSchema = v.pipe(
 	v.string("Destination URL is required"),
 	v.url("Must be a valid URL"),
-	v.custom((url) => {
+	v.custom<string>((url) => {
+		if (typeof url !== "string") return false;
 		try {
 			// グローバルなURLコンストラクタを使用（ブラウザ/Workers両対応）
 			const parsed = new URL(url as string);
@@ -26,15 +27,26 @@ export const DestinationUrlSchema = v.pipe(
 	}, "URL must use http or https protocol"),
 );
 
+// 管理用メモのスキーマ
+// KVのmetadata（JSONで1024バイトまで）に保存するため、文字数を制限している
+export const MemoSchema = v.pipe(
+	v.string("Memo must be a string"),
+	v.trim(),
+	v.maxLength(200, "Memo must be at most 200 characters"),
+);
+
 // リダイレクト作成/更新リクエストボディのスキーマ
+// 更新時は、memoを省略すると既存のメモを維持し、空文字を渡すと削除する
 export const CreateRedirectSchema = v.object({
 	destination: DestinationUrlSchema,
+	memo: v.optional(MemoSchema),
 });
 
 // リダイレクトレスポンスのスキーマ
 export const RedirectSchema = v.object({
 	id: v.string(),
 	destination: v.string(),
+	memo: v.optional(v.string()),
 });
 
 export const RedirectListSchema = v.array(RedirectSchema);

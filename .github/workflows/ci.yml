@@ -19,6 +19,12 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: packages/qart-engine/go.mod
+          cache-dependency-path: packages/qart-engine/go.sum
+
       - name: Install dependencies
         run: pnpm install
 
@@ -31,6 +37,9 @@ jobs:
 
       - name: Build project
         run: pnpm build
+
+      - name: Run type checks
+        run: pnpm typecheck
 
       - name: Run tests
         run: pnpm test

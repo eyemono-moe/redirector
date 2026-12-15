@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A URL redirector service built on Cloudflare Workers using Hono framework. The application is structured as a **pnpm workspace monorepo** with two packages:
+A URL redirector service built on Cloudflare Workers using Hono framework. The application is structured as a **pnpm workspace monorepo** with these packages:
 
 - **packages/worker/**: Hono API (Cloudflare Workers)
   - Public redirect functionality (`/r/:id` → stored destination URL)
@@ -15,6 +15,11 @@ A URL redirector service built on Cloudflare Workers using Hono framework. The a
   - Dashboard for managing redirects
   - No login screen or session handling of its own (Cloudflare Access does both)
   - Built with Vite and deployed as static assets via Workers Static Assets
+
+- **packages/qart-engine/**: QArt QR code engine (Go, compiled to WebAssembly)
+  - Runs in the browser, inside a Web Worker started by the dashboard
+
+- **packages/shared/**: Valibot schemas shared by the worker and the dashboard
 
 ## Development Commands
 
@@ -29,12 +34,18 @@ pnpm dev
 pnpm dev:worker     # Worker dev server
 pnpm dev:dashboard  # Dashboard dev server (Vite)
 
-# Build all packages
+# Build all packages (requires Go for packages/qart-engine)
 pnpm build
 
 # Build individual packages
 pnpm build:worker
-pnpm build:dashboard
+pnpm build:dashboard  # also builds the engine
+pnpm build:engine     # Go -> packages/qart-engine/dist/qart.wasm
+
+# Lint, type check (dashboard and shared), test
+pnpm check
+pnpm typecheck
+pnpm test             # run `pnpm build` first: worker tests need dist/
 
 # Deploy to Cloudflare Workers (builds and deploys)
 pnpm deploy
@@ -111,8 +122,8 @@ The worker logic is in `packages/worker/src/index.ts`. It defines a Hono app wit
 5. **Admin API Endpoints** (all require authentication):
    - `GET /api/me` - Email address of the signed-in user
    - `GET /api/redirects` - List all redirects
-   - `POST /api/redirects/:id` - Create redirect (validates ID format: `^[a-zA-Z0-9_-]+$`)
-   - `PUT /api/redirects/:id` - Update redirect
+   - `POST /api/redirects/:id` - Create redirect (validates ID format: `^[a-zA-Z0-9_-]+$`, 409 if the ID exists)
+   - `PUT /api/redirects/:id` - Update redirect (404 if the ID does not exist). Omitting `memo` keeps the stored memo; an empty string removes it
    - `DELETE /api/redirects/:id` - Delete redirect
 
 ### Dashboard Package (`packages/dashboard/`)
@@ -121,11 +132,13 @@ React SPA for managing redirects:
 
 1. **Routing** (React Router with `/admin` basename):
    - `/admin/` → Dashboard page
+   - `/admin/qr/:id` → QR Studio, lazy-loaded
    - Vite `base` is `/admin/`, so JS and CSS are also behind Access
 
 2. **Authentication**:
    - Sign out is a link to `/cdn-cgi/access/logout`
    - When the session has expired, `apiFetch` throws `SessionExpiredError` and the UI offers a page reload, which sends the user through the Access login
+   - `VITE_PUBLIC_ORIGIN` (optional) overrides the origin of short URLs. QR codes for localhost or private addresses cannot be exported
 
 3. **API Communication**:
    - Always use `apiFetch` (`src/api/client.ts`) for `/api/*` (same origin as Worker)
@@ -135,11 +148,29 @@ React SPA for managing redirects:
    - Built to `../../dist/admin`
    - Worker's `assets.directory` points to its parent, `dist`
 
+### QArt Engine (`packages/qart-engine/`)
+
+Generates QR codes that resemble a design **without any code errors**, by choosing the digits in the URL fragment (`https://<origin>/r/<id>#<digits>`). Never draw over the finished modules to improve the match; error correction must not be used to hide the design. The only exception is the touch-up in the preview (`lib/touch-up.ts`), where the user flips individual modules by hand; never apply it automatically.
+
+- `engine/`: the algorithm, ported from `rsc.io/qr/qart` (which is `package main` and cannot be imported). QR encoding itself comes from `rsc.io/qr/coding`
+- `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/dashboard/src/features/qr-studio/engine/qart-wasm.ts`
+- `dist/` is not committed. `wasm_exec.js` must come from the same Go version as the WASM, so the build script copies it
+- When adding or updating a dependency that is shipped to the browser with the engine, update `packages/dashboard/public/third-party-licenses.txt`
+
+In `packages/dashboard/src/features/qr-studio/`:
+
+- `engine/qart-adapter.ts` is the entry point for UI code. It runs the engine in a Web Worker and returns only verified results
+- Every design is drawn on a fixed 57×57 canvas (`lib/design.ts`) whose center is the center of the QR code at any version. Pixels are `-1` (unspecified), `0` (white) or `1` (black); unspecified is not white
+- The modules that hold the URL cannot be changed and always sit near the same corner, so `engine/generate.ts` searches rotations and positions that keep them away from the design. Prefer this over raising the version: a larger version makes the text relatively smaller
+- `lib/validation.ts` and `lib/qr-codewords.ts` verify results independently of the engine. A code that decodes is not necessarily free of errors, so the Reed-Solomon syndromes are checked too. Do not share tables or logic with the engine
+
 ### Key Implementation Details
 
 - **URL Validation**: Only `http:` and `https:` protocols are accepted for destination URLs
 - **ID Constraints**: Redirect IDs must match `/^[a-zA-Z0-9_-]+$/` pattern
-- **Static Assets Delegation**: Only `/admin/*` is served by static assets, after authentication
+- **KV Data Format**: The value is the plain destination URL. The optional admin memo is stored in the entry's KV metadata as `{ memo }`. `put()` without metadata erases it, so write through `saveRedirect()`
+- **Memo Constraints**: At most 200 characters, because KV metadata is limited to 1024 bytes of JSON
+- **Static Assets Delegation**: Only `/admin/*` is served by static assets, after authentication. Paths under it that match no file (except `/admin/assets/*`) return `index.html`, so that client-side routes can be opened directly
 
 ### Cloudflare Workers Configuration
 
