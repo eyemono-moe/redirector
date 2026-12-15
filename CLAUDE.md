@@ -107,7 +107,8 @@ The worker logic is in `packages/worker/src/index.ts`. It defines a Hono app wit
 
 5. **Admin API Endpoints** (all require authentication):
    - `GET /api/redirects` - List all redirects
-   - `PUT /api/redirects/:id` - Create/update redirect (validates ID format: `^[a-zA-Z0-9_-]+$`)
+   - `POST /api/redirects/:id` - Create redirect (validates ID format: `^[a-zA-Z0-9_-]+$`, 409 if the ID exists)
+   - `PUT /api/redirects/:id` - Update redirect (404 if the ID does not exist). Omitting `memo` keeps the stored memo; an empty string removes it
    - `DELETE /api/redirects/:id` - Delete redirect
 
 ### Dashboard Package (`packages/dashboard/`)
@@ -133,6 +134,8 @@ React SPA for managing redirects:
 
 - **URL Validation**: Only `http:` and `https:` protocols are accepted for destination URLs
 - **ID Constraints**: Redirect IDs must match `/^[a-zA-Z0-9_-]+$/` pattern
+- **KV Data Format**: The value is the plain destination URL. The optional admin memo is stored in the entry's KV metadata as `{ memo }`. `put()` without metadata erases it, so write through `saveRedirect()`
+- **Memo Constraints**: At most 200 characters, because KV metadata is limited to 1024 bytes of JSON
 - **Static Assets Delegation**: Routes not matching `/`, `/r/*`, or `/api/*` are served by static assets (React SPA)
 
 ### Cloudflare Workers Configuration

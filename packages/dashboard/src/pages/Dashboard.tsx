@@ -1,7 +1,12 @@
 import { UserButton, useUser } from "@clerk/clerk-react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DestinationUrlSchema, RedirectIdSchema } from "shared/schemas";
+import {
+	type CreateRedirect,
+	DestinationUrlSchema,
+	MemoSchema,
+	RedirectIdSchema,
+} from "shared/schemas";
 import * as v from "valibot";
 import {
 	createRedirect,
@@ -14,6 +19,7 @@ import { RedirectListItem } from "../components/RedirectListItem";
 const CreateRedirectFormSchema = v.object({
 	id: RedirectIdSchema,
 	destination: DestinationUrlSchema,
+	memo: MemoSchema,
 });
 
 export default function Dashboard() {
@@ -30,16 +36,16 @@ export default function Dashboard() {
 	});
 
 	const createMutation = useMutation({
-		mutationFn: ({ id, destination }: { id: string; destination: string }) =>
-			createRedirect(id, { destination }),
+		mutationFn: ({ id, ...data }: { id: string } & CreateRedirect) =>
+			createRedirect(id, data),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["redirects"] });
 		},
 	});
 
 	const updateMutation = useMutation({
-		mutationFn: ({ id, destination }: { id: string; destination: string }) =>
-			updateRedirect(id, { destination }),
+		mutationFn: ({ id, ...data }: { id: string } & CreateRedirect) =>
+			updateRedirect(id, data),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["redirects"] });
 		},
@@ -56,6 +62,7 @@ export default function Dashboard() {
 		defaultValues: {
 			id: "",
 			destination: "",
+			memo: "",
 		},
 		validationLogic: revalidateLogic(),
 		validators: { onDynamic: CreateRedirectFormSchema },
@@ -65,9 +72,9 @@ export default function Dashboard() {
 		},
 	});
 
-	const handleUpdate = async (id: string, destination: string) => {
+	const handleUpdate = async (id: string, data: CreateRedirect) => {
 		try {
-			await updateMutation.mutateAsync({ id, destination });
+			await updateMutation.mutateAsync({ id, ...data });
 		} catch (error) {
 			console.error("Failed to update redirect:", error);
 			throw error;
@@ -152,7 +159,7 @@ export default function Dashboard() {
 
 						<form.Field name="destination">
 							{(field) => (
-								<div className="mb-6">
+								<div className="mb-4">
 									<label className="block">
 										<span className="text-sm font-medium text-gray-700 mb-1 block">
 											Destination URL
@@ -176,6 +183,34 @@ export default function Dashboard() {
 								</div>
 							)}
 						</form.Field>
+
+						<form.Field name="memo">
+							{(field) => (
+								<div className="mb-6">
+									<label className="block">
+										<span className="text-sm font-medium text-gray-700 mb-1 block">
+											Memo (optional)
+										</span>
+										<textarea
+											value={field.state.value}
+											onChange={(e) => field.handleChange(e.target.value)}
+											onBlur={field.handleBlur}
+											placeholder="e.g. Used for the QR code on my business card"
+											rows={2}
+											className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+										/>
+									</label>
+									{field.state.meta.errors.length > 0 && (
+										<div className="text-red-500 text-sm mt-1">
+											{field.state.meta.errors.map((err) => (
+												<div key={err?.message}>{err?.message}</div>
+											))}
+										</div>
+									)}
+								</div>
+							)}
+						</form.Field>
+
 						<form.Subscribe
 							selector={(state) => [state.canSubmit, state.isSubmitting]}
 						>
