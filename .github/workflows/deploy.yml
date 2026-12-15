@@ -31,7 +31,7 @@ jobs:
         run: pnpm install
 
       - name: Build project
-        run: pnpm build
+        run: pnpm build:dashboard
 
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
@@ -47,3 +47,39 @@ jobs:
         env:
           TEAM_DOMAIN: ${{ secrets.TEAM_DOMAIN }}
           POLICY_AUD: ${{ secrets.POLICY_AUD }}
+
+  # 公開版のQR Studio。管理画面とは独立してデプロイする
+  deploy-qr-site:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: packages/qart-engine/go.mod
+          cache-dependency-path: packages/qart-engine/go.sum
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build project
+        run: pnpm build:site
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: 'packages/qr-site'
+          command: deploy
