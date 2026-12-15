@@ -7,12 +7,8 @@ import {
 	type PixelDesign,
 	placeDesign,
 	smallestVersion,
-} from "../../src/features/qr-studio/lib/design";
-import {
-	inverseRotation,
-	ROTATIONS,
-	rotateGrid,
-} from "../../src/features/qr-studio/lib/rotation";
+} from "../src/lib/design";
+import { inverseRotation, ROTATIONS, rotateGrid } from "../src/lib/rotation";
 
 /** "#" は黒、"." は白、" " は未指定 */
 function parse(...rows: string[]): PixelDesign {

@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { QArtRequest } from "../../src/features/qr-studio/engine/types";
-import {
-	applyPin,
-	changePinned,
-	pinTo,
-} from "../../src/features/qr-studio/lib/auto-pin";
-import {
-	CANVAS_SIZE,
-	emptyCanvas,
-} from "../../src/features/qr-studio/lib/design";
+import type { QArtRequest } from "../src/engine/types";
+import { applyPin, changePinned, pinTo } from "../src/lib/auto-pin";
+import { CANVAS_SIZE, emptyCanvas } from "../src/lib/design";
 
 type Settings = Pick<QArtRequest, "version" | "rotation" | "mask">;
 const AUTO: Settings = { version: "auto", rotation: "auto", mask: "auto" };

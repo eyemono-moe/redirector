@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { Notice, QrStudio, Section } from "qr-studio";
 import { Link, useParams } from "react-router-dom";
 import { SessionExpiredError } from "../api/client";
 import { fetchRedirects } from "../api/redirects";
 import { SessionExpired } from "../components/SessionExpired";
-import { QrStudio } from "../features/qr-studio/components/QrStudio";
-import { shortUrl } from "../lib/public-url";
+import { isPrivateUrl, shortUrl } from "../lib/public-url";
 
 export default function QrStudioPage() {
 	const { id = "" } = useParams();
@@ -49,5 +49,33 @@ function Content({ id }: { id: string }) {
 			</p>
 		);
 	}
-	return <QrStudio key={id} id={id} url={shortUrl(id)} />;
+
+	const url = shortUrl(id);
+	const isPrivate = isPrivateUrl(url);
+	return (
+		<QrStudio
+			key={id}
+			url={url}
+			fileName={id}
+			initialText={id}
+			canExport={!isPrivate}
+		>
+			<Section title="Short URL">
+				<p className="font-mono text-sm text-blue-600 font-medium break-all">
+					{url}
+				</p>
+				{isPrivate && (
+					<Notice tone="warning">
+						This URL only works on your network, so the QR code cannot be
+						exported. Set VITE_PUBLIC_ORIGIN to use the public URL.
+					</Notice>
+				)}
+				<p className="text-xs text-gray-500">
+					The QR code adds digits after “#” to draw the design. Browsers pass
+					them on to the destination page. If that is a problem, end the
+					destination URL with “#”.
+				</p>
+			</Section>
+		</QrStudio>
+	);
 }

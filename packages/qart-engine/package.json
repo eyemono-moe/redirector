@@ -6,7 +6,8 @@
 	"license": "BSD-3-Clause",
 	"exports": {
 		"./qart.wasm": "./dist/qart.wasm",
-		"./wasm_exec.js": "./dist/wasm_exec.js"
+		"./wasm_exec.js": "./dist/wasm_exec.js",
+		"./third-party-licenses.txt": "./third-party-licenses.txt"
 	},
 	"scripts": {
 		"build": "node scripts/build.mjs",

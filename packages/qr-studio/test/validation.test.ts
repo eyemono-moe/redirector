@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { QArtResult } from "../../src/features/qr-studio/engine/types";
-import { verify } from "../../src/features/qr-studio/lib/validation";
+import type { QArtResult } from "../src/engine/types";
+import { verify } from "../src/lib/validation";
 import { checkerTarget, loadEngine, URL_UNDER_TEST } from "./helpers";
 
 let valid: QArtResult;

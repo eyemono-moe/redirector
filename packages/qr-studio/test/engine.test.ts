@@ -1,22 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-	generateFromDesign,
-	type VerifiedQArt,
-} from "../../src/features/qr-studio/engine/generate";
-import type { QArtEngine } from "../../src/features/qr-studio/engine/qart-wasm";
+import { generateFromDesign, type VerifiedQArt } from "../src/engine/generate";
+import type { QArtEngine } from "../src/engine/qart-wasm";
 import {
 	type ErrorCorrection,
 	ModuleControl,
 	QArtError,
 	type QArtRequest,
-} from "../../src/features/qr-studio/engine/types";
-import { cropToVersion } from "../../src/features/qr-studio/lib/design";
-import { matchRate } from "../../src/features/qr-studio/lib/match-rate";
-import {
-	placeText,
-	type TextSettings,
-} from "../../src/features/qr-studio/lib/text-design";
-import { verify } from "../../src/features/qr-studio/lib/validation";
+} from "../src/engine/types";
+import { cropToVersion } from "../src/lib/design";
+import { matchRate } from "../src/lib/match-rate";
+import { placeText, type TextSettings } from "../src/lib/text-design";
+import { verify } from "../src/lib/validation";
 import { checkerTarget, loadEngine, URL_UNDER_TEST } from "./helpers";
 
 let engine: QArtEngine;

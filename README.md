@@ -9,6 +9,8 @@ URL redirector service built on Cloudflare Workers.
 | `/admin`, `/admin/*` | Cloudflare Access |
 | `/api/*` | Cloudflare Access |
 
+[QR Studio](https://qr.eyemono.moe), in `packages/qr-site`, is a separate public site for drawing text and pixel art inside a QR code for any URL. It is static and shares only the editor with the dashboard.
+
 ## Prerequisites
 
 - Node.js and pnpm
@@ -108,7 +110,7 @@ Pushing to `main` deploys to production, so finish the Access setup **before** m
 
 ## Deployment
 
-GitHub Actions deploys on every push to `main`. `pnpm run deploy` deploys manually and keeps the secrets already set on the Worker.
+GitHub Actions deploys the redirector and QR Studio in separate jobs on every push to `main`. `pnpm run deploy` deploys the redirector manually and keeps the secrets already set on the Worker. `pnpm deploy:site` deploys QR Studio.
 
 ## Architecture
 

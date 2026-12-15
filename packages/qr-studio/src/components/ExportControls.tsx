@@ -17,10 +17,10 @@ import {
 
 /** result は検証を通った最新の結果。ない間は出力できない。 */
 export function ExportControls({
-	id,
+	fileName,
 	result,
 }: {
-	id: string;
+	fileName: string;
 	result: QArtResult | undefined;
 }) {
 	const [scale, setScale] = useState(8);
@@ -63,7 +63,10 @@ export function ExportControls({
 					disabled={!result}
 					onClick={() =>
 						run(async (result) =>
-							downloadBlob(await toPngBlob(result, scale), `${id}.qr.png`),
+							downloadBlob(
+								await toPngBlob(result, scale),
+								`${fileName}.qr.png`,
+							),
 						)
 					}
 					className={primaryButtonClass}
@@ -75,7 +78,7 @@ export function ExportControls({
 					disabled={!result}
 					onClick={() =>
 						run(async (result) =>
-							downloadBlob(toSvgBlob(result), `${id}.qr.svg`),
+							downloadBlob(toSvgBlob(result), `${fileName}.qr.svg`),
 						)
 					}
 					className={primaryButtonClass}

@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { VerifiedQArt } from "../../src/features/qr-studio/engine/generate";
-import type {
-	WorkerRequest,
-	WorkerResponse,
-} from "../../src/features/qr-studio/engine/protocol";
-import { createQArtClient } from "../../src/features/qr-studio/engine/qart-adapter";
-import type { QArtRequest } from "../../src/features/qr-studio/engine/types";
+import type { VerifiedQArt } from "../src/engine/generate";
+import type { WorkerRequest, WorkerResponse } from "../src/engine/protocol";
+import { createQArtClient } from "../src/engine/qart-adapter";
+import type { QArtRequest } from "../src/engine/types";
 
 class FakeWorker extends EventTarget {
 	requests: WorkerRequest[] = [];

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	CANVAS_SIZE,
-	type DesignCanvas,
-	emptyCanvas,
-} from "../../src/features/qr-studio/lib/design";
+import { CANVAS_SIZE, type DesignCanvas, emptyCanvas } from "../src/lib/design";
 import {
 	commit,
 	createHistory,
@@ -13,7 +9,7 @@ import {
 	redo,
 	shiftCanvas,
 	undo,
-} from "../../src/features/qr-studio/lib/pixel-editor";
+} from "../src/lib/pixel-editor";
 
 const everywhere = { min: 0, max: CANVAS_SIZE };
 const at = (canvas: DesignCanvas, x: number, y: number) =>

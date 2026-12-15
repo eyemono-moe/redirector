@@ -1,0 +1,17 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "qr-site",
+	"compatibility_date": "2026-03-20",
+	// 静的ファイルだけを配信する。コードやKV、シークレットは持たせない
+	"assets": {
+		"directory": "./dist"
+	},
+	"preview_urls": false,
+	"workers_dev": false,
+	"routes": [
+		{
+			"custom_domain": true,
+			"pattern": "qr.eyemono.moe"
+		}
+	]
+}

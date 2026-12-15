@@ -16,6 +16,12 @@ A URL redirector service built on Cloudflare Workers using Hono framework. The a
   - No login screen or session handling of its own (Cloudflare Access does both)
   - Built with Vite and deployed as static assets via Workers Static Assets
 
+- **packages/qr-studio/**: QR Studio, the React UI and logic for designing QR codes
+  - Used by the dashboard and the public site. It takes a URL as a prop and knows nothing about redirects or the API
+
+- **packages/qr-site/**: Public version of QR Studio at `qr.eyemono.moe`, for any URL
+  - Static files only, deployed as its own Worker. It has no code, KV, secrets or authentication; keep it that way
+
 - **packages/qart-engine/**: QArt QR code engine (Go, compiled to WebAssembly)
   - Runs in the browser, inside a Web Worker started by the dashboard
 
@@ -27,12 +33,13 @@ A URL redirector service built on Cloudflare Workers using Hono framework. The a
 # Install dependencies (from root)
 pnpm install
 
-# Run both packages in development mode (parallel)
+# Run all apps in development mode (parallel)
 pnpm dev
 
 # Run individual packages
 pnpm dev:worker     # Worker dev server
 pnpm dev:dashboard  # Dashboard dev server (Vite)
+pnpm dev:site       # Public QR Studio, http://localhost:5174
 
 # Build all packages (requires Go for packages/qart-engine)
 pnpm build
@@ -40,9 +47,10 @@ pnpm build
 # Build individual packages
 pnpm build:worker
 pnpm build:dashboard  # also builds the engine
+pnpm build:site       # also builds the engine
 pnpm build:engine     # Go -> packages/qart-engine/dist/qart.wasm
 
-# Lint, type check (dashboard and shared), test
+# Lint, type check (dashboard, qr-site and qr-studio), test
 pnpm check
 pnpm typecheck
 pnpm test             # run `pnpm build` first: worker tests need dist/
@@ -153,16 +161,24 @@ React SPA for managing redirects:
 Generates QR codes that resemble a design **without any code errors**, by choosing the digits in the URL fragment (`https://<origin>/r/<id>#<digits>`). Never draw over the finished modules to improve the match; error correction must not be used to hide the design. The only exception is the touch-up in the preview (`lib/touch-up.ts`), where the user flips individual modules by hand; never apply it automatically.
 
 - `engine/`: the algorithm, ported from `rsc.io/qr/qart` (which is `package main` and cannot be imported). QR encoding itself comes from `rsc.io/qr/coding`
-- `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/dashboard/src/features/qr-studio/engine/qart-wasm.ts`
+- `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/qr-studio/src/engine/qart-wasm.ts`
 - `dist/` is not committed. `wasm_exec.js` must come from the same Go version as the WASM, so the build script copies it
-- When adding or updating a dependency that is shipped to the browser with the engine, update `packages/dashboard/public/third-party-licenses.txt`
+- When adding or updating a dependency that is shipped to the browser with the engine, update `packages/qart-engine/third-party-licenses.txt`. Licenses of npm packages are collected from the bundle by `packages/qr-studio/vite/third-party-licenses.ts`, which fails the build if one is missing
 
-In `packages/dashboard/src/features/qr-studio/`:
+### QR Studio (`packages/qr-studio/`)
+
+The package exports TypeScript source and has no build of its own; the app that uses it bundles it with Vite. In `src/`:
 
 - `engine/qart-adapter.ts` is the entry point for UI code. It runs the engine in a Web Worker and returns only verified results
 - Every design is drawn on a fixed 57×57 canvas (`lib/design.ts`) whose center is the center of the QR code at any version. Pixels are `-1` (unspecified), `0` (white) or `1` (black); unspecified is not white
 - The modules that hold the URL cannot be changed and always sit near the same corner, so `engine/generate.ts` searches rotations and positions that keep them away from the design. Prefer this over raising the version: a larger version makes the text relatively smaller
 - `lib/validation.ts` and `lib/qr-codewords.ts` verify results independently of the engine. A code that decodes is not necessarily free of errors, so the Reed-Solomon syndromes are checked too. Do not share tables or logic with the engine
+
+### QR Site (`packages/qr-site/`)
+
+- Wraps `QrStudio` with a URL field. `src/lib/parse-url.ts` decides which URLs are accepted; URLs with a fragment are rejected because the design needs it
+- The page promises that nothing is sent to a server, and the Content Security Policy in `public/_headers` enforces it. Do not add analytics, browser storage or external requests without updating the Privacy section in `src/App.tsx` and the policy
+- A push to `main` deploys it in a separate job of `.github/workflows/deploy.yml`
 
 ### Key Implementation Details
 
