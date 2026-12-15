@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { QArtResult } from "../../src/features/qr-studio/engine/types";
-import { toggleCell, touchUp } from "../../src/features/qr-studio/lib/touch-up";
+import type { QArtResult } from "../src/engine/types";
+import { toggleCell, touchUp } from "../src/lib/touch-up";
 import { blankTarget, loadEngine, URL_UNDER_TEST } from "./helpers";
 
 let result: QArtResult;

@@ -16,6 +16,9 @@ A URL redirector service built on Cloudflare Workers using Hono framework. The a
   - No login screen or session handling of its own (Cloudflare Access does both)
   - Built with Vite and deployed as static assets via Workers Static Assets
 
+- **packages/qr-studio/**: QR Studio, the React UI and logic for designing QR codes
+  - Used by the dashboard. It takes a URL as a prop and knows nothing about redirects or the API
+
 - **packages/qart-engine/**: QArt QR code engine (Go, compiled to WebAssembly)
   - Runs in the browser, inside a Web Worker started by the dashboard
 
@@ -42,7 +45,7 @@ pnpm build:worker
 pnpm build:dashboard  # also builds the engine
 pnpm build:engine     # Go -> packages/qart-engine/dist/qart.wasm
 
-# Lint, type check (dashboard and shared), test
+# Lint, type check (dashboard, qr-studio and shared), test
 pnpm check
 pnpm typecheck
 pnpm test             # run `pnpm build` first: worker tests need dist/
@@ -153,11 +156,13 @@ React SPA for managing redirects:
 Generates QR codes that resemble a design **without any code errors**, by choosing the digits in the URL fragment (`https://<origin>/r/<id>#<digits>`). Never draw over the finished modules to improve the match; error correction must not be used to hide the design. The only exception is the touch-up in the preview (`lib/touch-up.ts`), where the user flips individual modules by hand; never apply it automatically.
 
 - `engine/`: the algorithm, ported from `rsc.io/qr/qart` (which is `package main` and cannot be imported). QR encoding itself comes from `rsc.io/qr/coding`
-- `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/dashboard/src/features/qr-studio/engine/qart-wasm.ts`
+- `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/qr-studio/src/engine/qart-wasm.ts`
 - `dist/` is not committed. `wasm_exec.js` must come from the same Go version as the WASM, so the build script copies it
 - When adding or updating a dependency that is shipped to the browser with the engine, update `packages/dashboard/public/third-party-licenses.txt`
 
-In `packages/dashboard/src/features/qr-studio/`:
+### QR Studio (`packages/qr-studio/`)
+
+The package exports TypeScript source and has no build of its own; the app that uses it bundles it with Vite. In `src/`:
 
 - `engine/qart-adapter.ts` is the entry point for UI code. It runs the engine in a Web Worker and returns only verified results
 - Every design is drawn on a fixed 57×57 canvas (`lib/design.ts`) whose center is the center of the QR code at any version. Pixels are `-1` (unspecified), `0` (white) or `1` (black); unspecified is not white

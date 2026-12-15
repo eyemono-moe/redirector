@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import {
-	CANVAS_SIZE,
-	contentBounds,
-} from "../../src/features/qr-studio/lib/design";
-import { FONTS, type FontId } from "../../src/features/qr-studio/lib/fonts";
+import { CANVAS_SIZE, contentBounds } from "../src/lib/design";
+import { FONTS, type FontId } from "../src/lib/fonts";
 import {
 	layoutText,
 	placeText,
 	type TextSettings,
 	unsupportedCharacters,
-} from "../../src/features/qr-studio/lib/text-design";
+} from "../src/lib/text-design";
 
 function settings(overrides: Partial<TextSettings> = {}): TextSettings {
 	return {

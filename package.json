@@ -12,7 +12,7 @@
 		"deploy": "pnpm build && pnpm --filter worker deploy",
 		"test": "pnpm build:engine && pnpm -r test",
 		"test:watch": "pnpm --filter worker test:watch",
-		"typecheck": "pnpm --filter dashboard typecheck",
+		"typecheck": "pnpm -r typecheck",
 		"check": "biome check .",
 		"fix": "biome check --write ."
 	},

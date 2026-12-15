@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { loadQArtEngine } from "../../src/features/qr-studio/engine/qart-wasm";
-import { moduleCount } from "../../src/features/qr-studio/engine/types";
+import { loadQArtEngine } from "../src/engine/qart-wasm";
+import { moduleCount } from "../src/engine/types";
 
 export const URL_UNDER_TEST = "https://q.eyemono.moe/r/card";
 

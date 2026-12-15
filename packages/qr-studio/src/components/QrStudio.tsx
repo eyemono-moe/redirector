@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { isPrivateUrl } from "../../../lib/public-url";
+import { type ReactNode, useMemo, useState } from "react";
 import type { QArtRequest, QArtResult } from "../engine/types";
 import { useQArt } from "../hooks/useQArt";
 import { type AutoPin, applyPin, changePinned, pinTo } from "../lib/auto-pin";
@@ -36,7 +35,7 @@ const INITIAL_SETTINGS: QArtSettings = {
 	seed: 1,
 };
 
-function initialText(text: string): TextDesign {
+function createTextDesign(text: string): TextDesign {
 	return {
 		settings: {
 			text,
@@ -53,10 +52,27 @@ function initialText(text: string): TextDesign {
 	};
 }
 
-export function QrStudio({ id, url }: { id: string; url: string }) {
+export function QrStudio({
+	url,
+	fileName,
+	initialText,
+	canExport = true,
+	children,
+}: {
+	/** QRコードにするURL。"#" を含んではならない */
+	url: string;
+	/** 出力するファイルの名前 (拡張子を除く) */
+	fileName: string;
+	/** 最初に表示する文字。後から変えても反映されない */
+	initialText: string;
+	/** false の間は、プレビューだけを表示して出力できないようにする */
+	canExport?: boolean;
+	/** 入力欄の先頭に置く内容。URLの表示や入力は、使う側で用意する */
+	children: ReactNode;
+}) {
 	const [mode, setMode] = useState<Mode>("text");
 	const [pixels, setPixels] = useState(createHistory);
-	const [text, setText] = useState(() => initialText(id));
+	const [text, setText] = useState(() => createTextDesign(initialText));
 	const [settings, setSettings] = useState(INITIAL_SETTINGS);
 	const [pin, setPin] = useState<AutoPin>({});
 	const activeSettings = useMemo(
@@ -91,7 +107,6 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 		[url, canvas, minVersion, autoPosition, activeSettings],
 	);
 	const { state, shown, retry } = useQArt(request);
-	const isPrivate = isPrivateUrl(url);
 
 	// 手直しはその結果だけのもので、生成し直したら破棄する
 	const [flipped, setFlipped] = useState<{
@@ -113,7 +128,7 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 		setFlipped({ result, cells: toggleCell(cells, cell) });
 	};
 	const exportable =
-		state.status === "ready" && !isPrivate && touched?.readable !== false
+		state.status === "ready" && canExport && touched?.readable !== false
 			? { ...state.value.result, ...(touched && { modules: touched.modules }) }
 			: undefined;
 	const shownTarget =
@@ -153,22 +168,7 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 	return (
 		<div className="grid gap-4 sm:gap-6 lg:grid-cols-2 items-start">
 			<div className="space-y-4 sm:space-y-6 min-w-0">
-				<Section title="Short URL">
-					<p className="font-mono text-sm text-blue-600 font-medium break-all">
-						{url}
-					</p>
-					{isPrivate && (
-						<Notice tone="warning">
-							This URL only works on your network, so the QR code cannot be
-							exported. Set VITE_PUBLIC_ORIGIN to use the public URL.
-						</Notice>
-					)}
-					<p className="text-xs text-gray-500">
-						The QR code adds digits after “#” to draw the design. Browsers pass
-						them on to the destination page. If that is a problem, end the
-						destination URL with “#”.
-					</p>
-				</Section>
+				{children}
 				<Section title="Design">
 					<ToggleGroup
 						label="Design mode"
@@ -256,7 +256,7 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 					</button>
 				</Section>
 				<Section title="Export">
-					<ExportControls id={id} result={exportable} />
+					<ExportControls fileName={fileName} result={exportable} />
 				</Section>
 			</div>
 		</div>

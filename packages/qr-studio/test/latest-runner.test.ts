@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLatestRunner } from "../../src/features/qr-studio/lib/latest-runner";
+import { createLatestRunner } from "../src/lib/latest-runner";
 
 function setup() {
 	const started: string[] = [];

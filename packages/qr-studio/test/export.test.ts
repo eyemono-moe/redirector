@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { rasterize } from "../../src/features/qr-studio/lib/raster";
-import { modulesToSvg } from "../../src/features/qr-studio/lib/svg";
+import { rasterize } from "../src/lib/raster";
+import { modulesToSvg } from "../src/lib/svg";
 
 const SIZE = 21;
 const modules = Uint8Array.from({ length: SIZE * SIZE }, (_, i) =>
