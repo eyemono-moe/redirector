@@ -169,6 +169,10 @@ func Generate(p Params) (*Result, error) {
 	return r, nil
 }
 
+func bitAt(p []byte, i int) byte {
+	return p[i/8] >> (7 - i%8) & 1
+}
+
 func isCodeword(pix coding.Pixel) bool {
 	return pix.Role() == coding.Data || pix.Role() == coding.Check
 }
@@ -256,7 +260,7 @@ func fitTarget(plan *coding.Plan, data []byte, editStart, editEnd int, modules [
 			}
 		}
 
-		copy(blockData, block.word)
+		block.copyData(blockData)
 		dataStart += dataBytes
 	}
 }
