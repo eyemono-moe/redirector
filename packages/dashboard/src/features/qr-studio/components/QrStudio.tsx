@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { isPrivateUrl } from "../../../lib/public-url";
-import type { QArtRequest } from "../engine/types";
+import type { QArtRequest, QArtResult } from "../engine/types";
 import { useQArt } from "../hooks/useQArt";
 import { type AutoPin, applyPin, changePinned, pinTo } from "../lib/auto-pin";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../lib/design";
 import { commit, createHistory } from "../lib/pixel-editor";
 import { placeText } from "../lib/text-design";
+import { toggleCell, touchUp } from "../lib/touch-up";
 import { ExportControls } from "./ExportControls";
 import { Notice, Section, secondaryButtonClass } from "./fields";
 import { PixelEditor } from "./PixelEditor";
@@ -91,6 +92,30 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 	);
 	const { state, shown, retry } = useQArt(request);
 	const isPrivate = isPrivateUrl(url);
+
+	// 手直しはその結果だけのもので、生成し直したら破棄する
+	const [flipped, setFlipped] = useState<{
+		result: QArtResult;
+		cells: ReadonlySet<number>;
+	}>();
+	const result = shown?.value.result;
+	const touched = useMemo(
+		() =>
+			result && flipped?.result === result && flipped.cells.size > 0
+				? { ...touchUp(result, flipped.cells), count: flipped.cells.size }
+				: undefined,
+		[result, flipped],
+	);
+	const toggle = (cell: number) => {
+		if (!result) return;
+		const cells =
+			flipped?.result === result ? flipped.cells : new Set<number>();
+		setFlipped({ result, cells: toggleCell(cells, cell) });
+	};
+	const exportable =
+		state.status === "ready" && !isPrivate && touched?.readable !== false
+			? { ...state.value.result, ...(touched && { modules: touched.modules }) }
+			: undefined;
 	const shownTarget =
 		shown &&
 		cropToVersion(
@@ -191,7 +216,28 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 			</div>
 			<div className="space-y-4 sm:space-y-6 min-w-0 lg:sticky lg:top-6">
 				<Section title="Preview">
-					<QrPreview state={state} target={shownTarget} onRetry={retry} />
+					<QrPreview
+						state={state}
+						target={shownTarget}
+						touched={touched}
+						onToggleCell={toggle}
+						onRetry={retry}
+					/>
+					{touched && (
+						<Notice tone="warning">
+							{touched.readable
+								? "Each edited module uses up some of the error correction. Keep edits to a few modules and test the code with a phone."
+								: "This QR code can no longer be read, so it cannot be exported. Undo some edits."}{" "}
+							Changing the design or settings discards the edits.
+							<button
+								type="button"
+								onClick={() => setFlipped(undefined)}
+								className={`${secondaryButtonClass} mt-2 block`}
+							>
+								Reset edits
+							</button>
+						</Notice>
+					)}
 					{state.status === "ready" &&
 						(clipped || state.value.result.version < minVersion) && (
 							<Notice tone="warning">
@@ -210,14 +256,7 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 					</button>
 				</Section>
 				<Section title="Export">
-					<ExportControls
-						id={id}
-						result={
-							state.status === "ready" && !isPrivate
-								? state.value.result
-								: undefined
-						}
-					/>
+					<ExportControls id={id} result={exportable} />
 				</Section>
 			</div>
 		</div>

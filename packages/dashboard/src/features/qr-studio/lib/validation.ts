@@ -25,6 +25,14 @@ export interface Verification {
 /** jsQRで読み取るときの、1モジュールあたりのピクセル数 */
 const DECODE_SCALE = 4;
 
+/** 画像にして、一般のデコーダーで読み取る。 */
+export function decode(modules: Uint8Array, size: number): string | undefined {
+	const image = rasterize(modules, size, DECODE_SCALE);
+	return jsQR(image.data, image.width, image.height, {
+		inversionAttempts: "dontInvert",
+	})?.data;
+}
+
 /** 生成結果を、生成エンジンとは独立した方法で検証する。 */
 export function verify(result: QArtResult, url: string): Verification {
 	const supported =
@@ -44,10 +52,7 @@ export function verify(result: QArtResult, url: string): Verification {
 		hasZeroSyndromes(symbol) &&
 		readPayload(symbol) === result.payload;
 
-	const image = rasterize(result.modules, result.size, DECODE_SCALE);
-	const text = jsQR(image.data, image.width, image.height, {
-		inversionAttempts: "dontInvert",
-	})?.data;
+	const text = decode(result.modules, result.size);
 	const decoded = text === result.payload;
 	const urlMatches = text?.split("#")[0] === url;
 

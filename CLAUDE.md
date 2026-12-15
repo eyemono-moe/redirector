@@ -144,7 +144,7 @@ React SPA for managing redirects:
 
 ### QArt Engine (`packages/qart-engine/`)
 
-Generates QR codes that resemble a design **without any code errors**, by choosing the digits in the URL fragment (`https://<origin>/r/<id>#<digits>`). Never draw over the finished modules to improve the match; error correction must not be used to hide the design.
+Generates QR codes that resemble a design **without any code errors**, by choosing the digits in the URL fragment (`https://<origin>/r/<id>#<digits>`). Never draw over the finished modules to improve the match; error correction must not be used to hide the design. The only exception is the touch-up in the preview (`lib/touch-up.ts`), where the user flips individual modules by hand; never apply it automatically.
 
 - `engine/`: the algorithm, ported from `rsc.io/qr/qart` (which is `package main` and cannot be imported). QR encoding itself comes from `rsc.io/qr/coding`
 - `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/dashboard/src/features/qr-studio/engine/qart-wasm.ts`

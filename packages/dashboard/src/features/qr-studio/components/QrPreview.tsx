@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { type PointerEvent, useState } from "react";
 import type { VerifiedQArt } from "../engine/generate";
 import type { QArtError, QArtErrorCode } from "../engine/types";
 import type { QArtState } from "../hooks/useQArt";
 import { QUIET_ZONE } from "../lib/raster";
 import { modulesToPath } from "../lib/svg";
+import type { TouchUp } from "../lib/touch-up";
 import { CheckboxField, Notice, secondaryButtonClass } from "./fields";
 
 const ERROR_MESSAGES: Record<QArtErrorCode, string> = {
@@ -19,14 +20,20 @@ const ERROR_MESSAGES: Record<QArtErrorCode, string> = {
 export function QrPreview({
 	state,
 	target,
+	touched,
+	onToggleCell,
 	onRetry,
 }: {
 	state: QArtState;
 	/** 表示中のQRコードに対する希望値。不一致の強調に使う */
 	target: Int8Array | undefined;
+	/** 手直しした表示内容。手直ししていなければ undefined */
+	touched: (TouchUp & { count: number }) | undefined;
+	onToggleCell: (cell: number) => void;
 	onRetry: () => void;
 }) {
 	const [highlight, setHighlight] = useState(false);
+	const [editing, setEditing] = useState(false);
 	if (state.status === "error") {
 		return <GenerationError error={state.error} onRetry={onRetry} />;
 	}
@@ -41,9 +48,13 @@ export function QrPreview({
 			<div className="aspect-square border border-gray-200 rounded-md overflow-hidden flex items-center justify-center text-sm text-gray-500">
 				{qr ? (
 					<QrImage
-						qr={qr}
+						modules={touched?.modules ?? qr.result.modules}
+						size={qr.result.size}
 						stale={state.status !== "ready"}
 						highlighted={highlight ? target : undefined}
+						onSelect={
+							editing && state.status === "ready" ? onToggleCell : undefined
+						}
 					/>
 				) : (
 					"Generating..."
@@ -56,7 +67,12 @@ export function QrPreview({
 						checked={highlight}
 						onChange={setHighlight}
 					/>
-					<Details qr={qr} />
+					<CheckboxField
+						label="Touch up: click a module to flip it"
+						checked={editing}
+						onChange={setEditing}
+					/>
+					<Details qr={qr} touched={touched} />
 				</>
 			)}
 		</div>
@@ -90,28 +106,40 @@ function GenerationError({
 }
 
 function QrImage({
-	qr,
+	modules,
+	size,
 	stale,
 	highlighted,
+	onSelect,
 }: {
-	qr: VerifiedQArt;
+	modules: Uint8Array;
+	size: number;
 	stale: boolean;
 	highlighted: Int8Array | undefined;
+	onSelect: ((cell: number) => void) | undefined;
 }) {
-	const { modules, size } = qr.result;
 	const total = size + QUIET_ZONE * 2;
 	const mismatches = highlighted
 		? modules.map((value, i) =>
 				highlighted[i] >= 0 && highlighted[i] !== value ? 1 : 0,
 			)
 		: undefined;
+	const select = (event: PointerEvent<SVGSVGElement>) => {
+		const box = event.currentTarget.getBoundingClientRect();
+		const toCell = (position: number, length: number) =>
+			Math.floor((position / length) * total) - QUIET_ZONE;
+		const x = toCell(event.clientX - box.left, box.width);
+		const y = toCell(event.clientY - box.top, box.height);
+		if (x >= 0 && x < size && y >= 0 && y < size) onSelect?.(y * size + x);
+	};
 	return (
 		<svg
+			onPointerDown={onSelect && select}
 			viewBox={`0 0 ${total} ${total}`}
 			shapeRendering="crispEdges"
 			role="img"
 			aria-label="QR code preview"
-			className={`w-full h-full bg-white transition-opacity ${stale ? "opacity-50" : ""}`}
+			className={`w-full h-full bg-white transition-opacity ${stale ? "opacity-50" : ""} ${onSelect ? "cursor-pointer" : ""}`}
 		>
 			<path d={modulesToPath(modules, size)} />
 			{mismatches && (
@@ -125,7 +153,13 @@ function QrImage({
 	);
 }
 
-function Details({ qr: { result, verification } }: { qr: VerifiedQArt }) {
+function Details({
+	qr: { result, verification },
+	touched,
+}: {
+	qr: VerifiedQArt;
+	touched: (TouchUp & { count: number }) | undefined;
+}) {
 	const rows = [
 		[
 			"Design match",
@@ -139,7 +173,11 @@ function Details({ qr: { result, verification } }: { qr: VerifiedQArt }) {
 		["Rotation", `${result.rotation}°`],
 		[
 			"Verification",
-			verification.ok ? "✓ Decoded, no code errors" : "✗ Failed",
+			touched
+				? `${touched.readable ? "✓ Decoded" : "✗ Not readable"}, ${touched.count} edited by hand`
+				: verification.ok
+					? "✓ Decoded, no code errors"
+					: "✗ Failed",
 		],
 	];
 	return (
