@@ -1,9 +1,8 @@
 import type { CreateRedirect, Redirect } from "shared/schemas";
-
-const API_BASE = "/api";
+import { apiFetch } from "./client";
 
 export async function fetchRedirects(): Promise<Redirect[]> {
-	const res = await fetch(`${API_BASE}/redirects`);
+	const res = await apiFetch("/redirects");
 	if (!res.ok) {
 		throw new Error("Failed to fetch redirects");
 	}
@@ -14,7 +13,7 @@ export async function createRedirect(
 	id: string,
 	data: CreateRedirect,
 ): Promise<Redirect> {
-	const res = await fetch(`${API_BASE}/redirects/${id}`, {
+	const res = await apiFetch(`/redirects/${id}`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(data),
@@ -32,7 +31,7 @@ export async function updateRedirect(
 	id: string,
 	data: CreateRedirect,
 ): Promise<Redirect> {
-	const res = await fetch(`${API_BASE}/redirects/${id}`, {
+	const res = await apiFetch(`/redirects/${id}`, {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(data),
@@ -47,7 +46,7 @@ export async function updateRedirect(
 }
 
 export async function deleteRedirect(id: string): Promise<void> {
-	const res = await fetch(`${API_BASE}/redirects/${id}`, {
+	const res = await apiFetch(`/redirects/${id}`, {
 		method: "DELETE",
 	});
 

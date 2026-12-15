@@ -18,7 +18,7 @@ export const DestinationUrlSchema = v.pipe(
 	v.custom((url) => {
 		try {
 			// グローバルなURLコンストラクタを使用（ブラウザ/Workers両対応）
-			const parsed = new URL(url);
+			const parsed = new URL(url as string);
 			return parsed.protocol === "http:" || parsed.protocol === "https:";
 		} catch {
 			return false;

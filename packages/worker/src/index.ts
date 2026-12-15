@@ -1,8 +1,5 @@
-import { createClerkClient } from "@clerk/backend";
-import { clerkMiddleware, getAuth } from "@hono/clerk-auth";
 import { sValidator } from "@hono/standard-validator";
 import { Hono } from "hono";
-import { createFactory } from "hono/factory";
 import { logger } from "hono/logger";
 import {
 	CreateRedirectSchema,
@@ -10,8 +7,9 @@ import {
 	RedirectIdSchema,
 } from "shared/schemas";
 import * as v from "valibot";
+import { type AccessEnv, requireAccess } from "./access";
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<AccessEnv>();
 
 app.use("*", logger());
 
@@ -19,9 +17,9 @@ app.use("*", logger());
 app.get("/r/:id", async (c) => {
 	const id = c.req.param("id");
 
-	// admin は管理画面へ（静的アセットに処理を委譲）
+	// admin は管理画面へ
 	if (id === "admin") {
-		return c.env.ASSETS.fetch(c.req.raw);
+		return c.redirect("/admin/", 302);
 	}
 
 	const destination = await c.env.REDIRECTS.get(id);
@@ -33,67 +31,14 @@ app.get("/r/:id", async (c) => {
 	return c.redirect(destination, 302);
 });
 
-// ─── 管理 API（Clerk JWT 検証） ──────────────────────────────────────────
-app.use("/api/*", clerkMiddleware());
+// ─── 管理 API（Cloudflare Access JWT 検証） ───────────────────────────────
+app.use("/api/*", requireAccess);
 
-// ClerkClientをキャッシュ
-let cachedClerkClient: ReturnType<typeof createClerkClient> | null = null;
-
-// 認証チェックミドルウェア
-const factory = createFactory<{ Bindings: Env }>();
-const requireAuth = factory.createMiddleware(async (c, next) => {
-	const auth = getAuth(c);
-
-	if (!auth?.userId) {
-		return c.json({ error: "Unauthorized: Not authenticated" }, 401);
-	}
-
-	// 許可されたメールアドレスのリストを取得（カンマ区切り）
-	const allowedEmailsStr = c.env.ALLOWED_EMAILS || "";
-	const allowedEmails = allowedEmailsStr
-		.split(",")
-		.map((email: string) => email.trim())
-		.filter((email: string) => email.length > 0);
-
-	if (allowedEmails.length === 0) {
-		return c.json({ error: "Unauthorized: No allowed emails configured" }, 500);
-	}
-
-	// Clerkクライアントを取得（初回のみ作成、以降はキャッシュ）
-	if (!cachedClerkClient) {
-		cachedClerkClient = createClerkClient({
-			secretKey: c.env.CLERK_SECRET_KEY,
-		});
-	}
-	const clerkClient = cachedClerkClient;
-
-	try {
-		const user = await clerkClient.users.getUser(auth.userId);
-
-		// ユーザーのメールアドレスをチェック
-		const userEmails = user.emailAddresses.map((e) => e.emailAddress);
-		const hasAllowedEmail = userEmails.some((email) =>
-			allowedEmails.includes(email),
-		);
-
-		if (!hasAllowedEmail) {
-			return c.json(
-				{
-					error: "Unauthorized: Email not in allowed list",
-				},
-				403,
-			);
-		}
-
-		await next();
-	} catch (error) {
-		console.error("Failed to verify user:", error);
-		return c.json({ error: "Unauthorized: Failed to verify user" }, 500);
-	}
-});
+// ログイン中のユーザー
+app.get("/api/me", (c) => c.json({ email: c.get("email") }));
 
 // 全リダイレクト一覧取得
-app.get("/api/redirects", requireAuth, async (c) => {
+app.get("/api/redirects", async (c) => {
 	const list = await c.env.REDIRECTS.list();
 
 	const entries: Redirect[] = await Promise.all(
@@ -109,7 +54,6 @@ app.get("/api/redirects", requireAuth, async (c) => {
 // リダイレクト作成
 app.post(
 	"/api/redirects/:id",
-	requireAuth,
 	sValidator("json", CreateRedirectSchema),
 	sValidator("param", v.object({ id: RedirectIdSchema })),
 	async (c) => {
@@ -136,7 +80,6 @@ app.post(
 // リダイレクト更新
 app.put(
 	"/api/redirects/:id",
-	requireAuth,
 	sValidator("json", CreateRedirectSchema),
 	sValidator("param", v.object({ id: RedirectIdSchema })),
 	async (c) => {
@@ -163,7 +106,6 @@ app.put(
 // リダイレクト削除
 app.delete(
 	"/api/redirects/:id",
-	requireAuth,
 	sValidator("param", v.object({ id: v.string() })),
 	async (c) => {
 		const { id } = c.req.valid("param");
@@ -175,7 +117,9 @@ app.delete(
 // ─── ルート ──────────────────────────────────────────────────────────────
 app.get("/", (c) => c.redirect("/admin/", 301));
 
-// ─── その他のルートは静的アセットに委譲 ───────────────────────────────────────
-app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+// ─── 管理画面（静的アセット） ────────────────────────────────────────────
+// アセットを返すのはここだけ。これ以外のパスは404になる
+app.use("/admin/*", requireAccess);
+app.get("/admin/*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
 export default app;

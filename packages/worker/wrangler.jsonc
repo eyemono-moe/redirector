@@ -7,9 +7,14 @@
 	"assets": {
 		"directory": "../../dist",
 		"binding": "ASSETS",
-		"not_found_handling": "single-page-application",
-		"run_worker_first": ["/", "/api/*", "/r/*"]
+		// 管理画面のアセットもWorkerで認証してから返すため、常にWorkerを先に実行する
+		"run_worker_first": true
 	},
+	// Cloudflare Accessの設定値。本番はGitHub Secrets、ローカルは.env.localから渡す
+	"secrets": {
+		"required": ["TEAM_DOMAIN", "POLICY_AUD"]
+	},
+	// Accessで保護していないホスト名を公開しない
 	"preview_urls": false,
 	"workers_dev": false,
 	"kv_namespaces": [
