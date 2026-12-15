@@ -1,6 +1,10 @@
 import type { DesignPlacement } from "../lib/design";
 import { FONTS, type FontId } from "../lib/fonts";
-import { type TextSettings, unsupportedCharacters } from "../lib/text-design";
+import {
+	type Background,
+	type TextSettings,
+	unsupportedCharacters,
+} from "../lib/text-design";
 import {
 	CheckboxField,
 	inputClass,
@@ -13,7 +17,15 @@ import {
 export interface TextDesign {
 	settings: TextSettings;
 	placement: DesignPlacement;
+	/** 再現しやすい位置を自動で選ぶ */
+	autoPosition: boolean;
 }
+
+const BACKGROUND_OPTIONS: { value: Background; label: string }[] = [
+	{ value: "lined-band", label: "Full width with lines" },
+	{ value: "band", label: "Full width" },
+	{ value: "box", label: "Around text" },
+];
 
 const FONT_OPTIONS = (Object.keys(FONTS) as FontId[]).map((id) => ({
 	value: id,
@@ -27,16 +39,18 @@ const ALIGN_OPTIONS = [
 ] as const;
 
 export function TextDesigner({
-	value: { settings, placement },
+	value,
+	offset,
 	onChange,
 }: {
 	value: TextDesign;
+	/** 自動配置で実際に動かした量 */
+	offset: { x: number; y: number };
 	onChange: (value: TextDesign) => void;
 }) {
+	const { settings, placement, autoPosition } = value;
 	const update = (changes: Partial<TextSettings>) =>
-		onChange({ settings: { ...settings, ...changes }, placement });
-	const place = (changes: Partial<DesignPlacement>) =>
-		onChange({ settings, placement: { ...placement, ...changes } });
+		onChange({ ...value, settings: { ...settings, ...changes } });
 	const unsupported = unsupportedCharacters(settings);
 
 	return (
@@ -72,6 +86,14 @@ export function TextDesigner({
 					options={ALIGN_OPTIONS}
 					onChange={(align) => update({ align })}
 				/>
+				<div className="col-span-2">
+					<SelectField
+						label="Background"
+						value={settings.background}
+						options={BACKGROUND_OPTIONS}
+						onChange={(background) => update({ background })}
+					/>
+				</div>
 				<StepperField
 					label="Letter spacing"
 					value={settings.letterSpacing}
@@ -98,12 +120,34 @@ export function TextDesigner({
 					value={placement.scale}
 					min={1}
 					max={4}
-					onChange={(scale) => place({ scale })}
+					onChange={(scale) =>
+						onChange({ ...value, placement: { ...placement, scale } })
+					}
 				/>
 			</div>
+			<CheckboxField
+				label="Find the best position automatically"
+				checked={autoPosition}
+				onChange={(autoPosition) =>
+					onChange({
+						...value,
+						autoPosition,
+						// 手動に切り替えても、見えている位置から動かさない
+						placement: autoPosition
+							? { ...placement, x: 0, y: 0 }
+							: { ...placement, ...offset },
+					})
+				}
+			/>
 			<MoveButtons
-				onMove={(dx, dy) => place({ x: placement.x + dx, y: placement.y + dy })}
-				onCenter={() => place({ x: 0, y: 0 })}
+				onMove={(dx, dy) => {
+					const { x, y } = autoPosition ? offset : placement;
+					onChange({
+						...value,
+						autoPosition: false,
+						placement: { ...placement, x: x + dx, y: y + dy },
+					});
+				}}
 			/>
 			<CheckboxField
 				label="White text on black"

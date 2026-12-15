@@ -1,9 +1,10 @@
+import { useState } from "react";
 import type { VerifiedQArt } from "../engine/generate";
 import type { QArtError, QArtErrorCode } from "../engine/types";
 import type { QArtState } from "../hooks/useQArt";
 import { QUIET_ZONE } from "../lib/raster";
 import { modulesToPath } from "../lib/svg";
-import { Notice, secondaryButtonClass } from "./fields";
+import { CheckboxField, Notice, secondaryButtonClass } from "./fields";
 
 const ERROR_MESSAGES: Record<QArtErrorCode, string> = {
 	capacity:
@@ -17,11 +18,15 @@ const ERROR_MESSAGES: Record<QArtErrorCode, string> = {
 
 export function QrPreview({
 	state,
+	target,
 	onRetry,
 }: {
 	state: QArtState;
+	/** 表示中のQRコードに対する希望値。不一致の強調に使う */
+	target: Int8Array | undefined;
 	onRetry: () => void;
 }) {
+	const [highlight, setHighlight] = useState(false);
 	if (state.status === "error") {
 		return <GenerationError error={state.error} onRetry={onRetry} />;
 	}
@@ -35,12 +40,25 @@ export function QrPreview({
 		<div className="space-y-4" aria-busy={state.status !== "ready"}>
 			<div className="aspect-square border border-gray-200 rounded-md overflow-hidden flex items-center justify-center text-sm text-gray-500">
 				{qr ? (
-					<QrImage qr={qr} stale={state.status !== "ready"} />
+					<QrImage
+						qr={qr}
+						stale={state.status !== "ready"}
+						highlighted={highlight ? target : undefined}
+					/>
 				) : (
 					"Generating..."
 				)}
 			</div>
-			{qr && <Details qr={qr} />}
+			{qr && (
+				<>
+					<CheckboxField
+						label="Highlight mismatches (not exported)"
+						checked={highlight}
+						onChange={setHighlight}
+					/>
+					<Details qr={qr} />
+				</>
+			)}
 		</div>
 	);
 }
@@ -71,9 +89,22 @@ function GenerationError({
 	);
 }
 
-function QrImage({ qr, stale }: { qr: VerifiedQArt; stale: boolean }) {
+function QrImage({
+	qr,
+	stale,
+	highlighted,
+}: {
+	qr: VerifiedQArt;
+	stale: boolean;
+	highlighted: Int8Array | undefined;
+}) {
 	const { modules, size } = qr.result;
 	const total = size + QUIET_ZONE * 2;
+	const mismatches = highlighted
+		? modules.map((value, i) =>
+				highlighted[i] >= 0 && highlighted[i] !== value ? 1 : 0,
+			)
+		: undefined;
 	return (
 		<svg
 			viewBox={`0 0 ${total} ${total}`}
@@ -83,6 +114,13 @@ function QrImage({ qr, stale }: { qr: VerifiedQArt; stale: boolean }) {
 			className={`w-full h-full bg-white transition-opacity ${stale ? "opacity-50" : ""}`}
 		>
 			<path d={modulesToPath(modules, size)} />
+			{mismatches && (
+				<path
+					d={modulesToPath(mismatches, size)}
+					fill="#ef4444"
+					fillOpacity={0.85}
+				/>
+			)}
 		</svg>
 	);
 }
@@ -98,6 +136,7 @@ function Details({ qr: { result, verification } }: { qr: VerifiedQArt }) {
 		["Version", `${result.version} (${result.size}×${result.size} modules)`],
 		["Error correction", result.errorCorrection],
 		["Mask", String(result.mask)],
+		["Rotation", `${result.rotation}°`],
 		[
 			"Verification",
 			verification.ok ? "✓ Decoded, no code errors" : "✗ Failed",

@@ -23,6 +23,8 @@ export type QArtState =
  */
 export function useQArt(request: QArtRequest): {
 	state: QArtState;
+	/** 表示できる最新の結果と、それを生成したリクエスト。現在のリクエストとは限らない */
+	shown: { request: QArtRequest; value: VerifiedQArt } | undefined;
 	/** エンジンを読み込み直して、もう一度生成する */
 	retry: () => void;
 } {
@@ -60,7 +62,10 @@ export function useQArt(request: QArtRequest): {
 		setSettled(undefined);
 		setAttempt((n) => n + 1);
 	};
-	return { state: toState(request, settled), retry };
+	const shown = settled?.outcome.ok
+		? { request: settled.request, value: settled.outcome.value }
+		: undefined;
+	return { state: toState(request, settled), shown, retry };
 }
 
 async function settle(

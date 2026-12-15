@@ -155,6 +155,7 @@ In `packages/dashboard/src/features/qr-studio/`:
 
 - `engine/qart-adapter.ts` is the entry point for UI code. It runs the engine in a Web Worker and returns only verified results
 - Every design is drawn on a fixed 57×57 canvas (`lib/design.ts`) whose center is the center of the QR code at any version. Pixels are `-1` (unspecified), `0` (white) or `1` (black); unspecified is not white
+- The modules that hold the URL cannot be changed and always sit near the same corner, so `engine/generate.ts` searches rotations and positions that keep them away from the design. Prefer this over raising the version: a larger version makes the text relatively smaller
 - `lib/validation.ts` and `lib/qr-codewords.ts` verify results independently of the engine. A code that decodes is not necessarily free of errors, so the Reed-Solomon syndromes are checked too. Do not share tables or logic with the engine
 
 ### Key Implementation Details

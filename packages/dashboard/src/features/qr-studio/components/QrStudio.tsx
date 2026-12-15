@@ -1,16 +1,11 @@
 import { useMemo, useState } from "react";
 import { isPrivateUrl } from "../../../lib/public-url";
-import { ModuleControl, type QArtResult } from "../engine/types";
+import type { QArtRequest } from "../engine/types";
 import { useQArt } from "../hooks/useQArt";
-import {
-	cropToVersion,
-	type DesignCanvas,
-	fitsVersion,
-	placeDesign,
-} from "../lib/design";
-import { renderText } from "../lib/text-design";
+import { cropToVersion } from "../lib/design";
+import { placeText } from "../lib/text-design";
 import { ExportControls } from "./ExportControls";
-import { Notice, Section } from "./fields";
+import { Notice, Section, secondaryButtonClass } from "./fields";
 import { QrPreview } from "./QrPreview";
 import { type QArtSettings, QrSettings } from "./QrSettings";
 import { type TextDesign, TextDesigner } from "./TextDesigner";
@@ -19,6 +14,7 @@ const INITIAL_SETTINGS: QArtSettings = {
 	version: "auto",
 	errorCorrection: "L",
 	mask: "auto",
+	rotation: "auto",
 	seed: 1,
 };
 
@@ -26,14 +22,16 @@ function initialText(text: string): TextDesign {
 	return {
 		settings: {
 			text,
-			font: "3x5",
+			font: "4x5",
 			letterSpacing: 1,
 			lineSpacing: 1,
 			align: "center",
+			background: "lined-band",
 			margin: 1,
 			inverted: false,
 		},
 		placement: { x: 0, y: 0, scale: 1 },
+		autoPosition: true,
 	};
 }
 
@@ -41,16 +39,23 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 	const [text, setText] = useState(() => initialText(id));
 	const [settings, setSettings] = useState(INITIAL_SETTINGS);
 
-	const { canvas, clipped } = useMemo(
-		() => placeDesign(renderText(text.settings), text.placement),
+	const placedText = useMemo(
+		() => placeText(text.settings, text.placement),
 		[text],
 	);
+	const { canvas, minVersion, clipped } = placedText;
+	const { autoPosition } = text;
 	const request = useMemo(
-		() => ({ url, design: canvas, ...settings }),
-		[url, canvas, settings],
+		(): QArtRequest => ({
+			url,
+			design: canvas,
+			minVersion,
+			autoPosition,
+			...settings,
+		}),
+		[url, canvas, minVersion, autoPosition, settings],
 	);
-	const { state, retry } = useQArt(request);
-	const result = state.status === "ready" ? state.value.result : undefined;
+	const { state, shown, retry } = useQArt(request);
 	const isPrivate = isPrivateUrl(url);
 
 	return (
@@ -73,7 +78,11 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 					</p>
 				</Section>
 				<Section title="Design">
-					<TextDesigner value={text} onChange={setText} />
+					<TextDesigner
+						value={text}
+						offset={shown?.value.offset ?? { x: 0, y: 0 }}
+						onChange={setText}
+					/>
 				</Section>
 				<Section title="QR code settings">
 					<QrSettings value={settings} onChange={setSettings} />
@@ -81,51 +90,46 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 			</div>
 			<div className="space-y-4 sm:space-y-6 min-w-0 lg:sticky lg:top-6">
 				<Section title="Preview">
-					<QrPreview state={state} onRetry={retry} />
-					{result && (
-						<DesignWarnings canvas={canvas} clipped={clipped} result={result} />
-					)}
+					<QrPreview
+						state={state}
+						target={
+							shown &&
+							cropToVersion(
+								shown.request.design,
+								shown.value.result.version,
+								shown.value.offset,
+							)
+						}
+						onRetry={retry}
+					/>
+					{state.status === "ready" &&
+						(clipped || state.value.result.version < minVersion) && (
+							<Notice tone="warning">
+								The design does not fit inside the QR code. Choose a larger
+								version or make the design smaller.
+							</Notice>
+						)}
+					<button
+						type="button"
+						onClick={() =>
+							setSettings({ ...settings, seed: settings.seed + 1 })
+						}
+						className={secondaryButtonClass}
+					>
+						Try another pattern
+					</button>
 				</Section>
 				<Section title="Export">
-					<ExportControls id={id} result={isPrivate ? undefined : result} />
+					<ExportControls
+						id={id}
+						result={
+							state.status === "ready" && !isPrivate
+								? state.value.result
+								: undefined
+						}
+					/>
 				</Section>
 			</div>
 		</div>
-	);
-}
-
-function DesignWarnings({
-	canvas,
-	clipped,
-	result,
-}: {
-	canvas: DesignCanvas;
-	clipped: boolean;
-	result: QArtResult;
-}) {
-	const { version, modules, control } = result;
-	const target = cropToVersion(canvas, version);
-	const blocked = target.reduce(
-		(count, want, i) =>
-			want >= 0 && want !== modules[i] && control[i] === ModuleControl.function
-				? count + 1
-				: count,
-		0,
-	);
-	return (
-		<>
-			{(clipped || !fitsVersion(canvas, version)) && (
-				<Notice tone="warning">
-					The design does not fit inside the QR code. Choose a larger version or
-					make the design smaller.
-				</Notice>
-			)}
-			{blocked > 0 && (
-				<Notice tone="warning">
-					{blocked} {blocked === 1 ? "module overlaps" : "modules overlap"}{" "}
-					patterns that every QR code must have. Moving the design may help.
-				</Notice>
-			)}
-		</>
 	);
 }

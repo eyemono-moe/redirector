@@ -1,11 +1,12 @@
 import type { ErrorCorrection, QArtRequest } from "../engine/types";
 import { moduleCount } from "../engine/types";
 import { MAX_VERSION, MIN_VERSION } from "../lib/design";
+import { ROTATIONS, type Rotation } from "../lib/rotation";
 import { SelectField } from "./fields";
 
 export type QArtSettings = Pick<
 	QArtRequest,
-	"version" | "errorCorrection" | "mask" | "seed"
+	"version" | "errorCorrection" | "mask" | "rotation" | "seed"
 >;
 
 const VERSION_OPTIONS = [
@@ -33,6 +34,14 @@ const MASK_OPTIONS = [
 	})),
 ];
 
+const ROTATION_OPTIONS = [
+	{ value: "auto", label: "Auto" },
+	...ROTATIONS.map((rotation) => ({
+		value: String(rotation),
+		label: `${rotation}°`,
+	})),
+];
+
 const parseAuto = (value: string) =>
 	value === "auto" ? "auto" : Number(value);
 
@@ -44,7 +53,7 @@ export function QrSettings({
 	onChange: (value: QArtSettings) => void;
 }) {
 	return (
-		<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+		<div className="grid grid-cols-2 gap-4">
 			<SelectField
 				label="Version"
 				value={String(value.version)}
@@ -64,6 +73,17 @@ export function QrSettings({
 				value={String(value.mask)}
 				options={MASK_OPTIONS}
 				onChange={(mask) => onChange({ ...value, mask: parseAuto(mask) })}
+			/>
+			<SelectField
+				label="Rotation"
+				value={String(value.rotation)}
+				options={ROTATION_OPTIONS}
+				onChange={(rotation) =>
+					onChange({
+						...value,
+						rotation: parseAuto(rotation) as Rotation | "auto",
+					})
+				}
 			/>
 		</div>
 	);

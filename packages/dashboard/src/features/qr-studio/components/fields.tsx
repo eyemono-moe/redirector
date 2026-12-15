@@ -127,10 +127,8 @@ export function CheckboxField({
 /** デザイン全体を1モジュールずつ動かすボタン */
 export function MoveButtons({
 	onMove,
-	onCenter,
 }: {
 	onMove: (dx: number, dy: number) => void;
-	onCenter?: () => void;
 }) {
 	const directions = [
 		{ label: "Move left", icon: "←", dx: -1, dy: 0 },
@@ -152,15 +150,6 @@ export function MoveButtons({
 					{icon}
 				</button>
 			))}
-			{onCenter && (
-				<button
-					type="button"
-					onClick={onCenter}
-					className={secondaryButtonClass}
-				>
-					Center
-				</button>
-			)}
 		</div>
 	);
 }
