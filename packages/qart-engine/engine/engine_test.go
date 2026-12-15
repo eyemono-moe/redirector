@@ -83,6 +83,44 @@ func TestGenerateAvoidsNumericOverflow(t *testing.T) {
 	}
 }
 
+// 自由度が足りないとき、不一致は輪郭よりも背景に多く残る。
+func TestGeneratePrefersOutline(t *testing.T) {
+	const version = 5
+	size := 17 + version*4
+	target := blankTarget(version)
+	for y := 9; y < size-9; y++ {
+		for x := range size {
+			target[y*size+x] = White
+			if x%6 == 3 {
+				target[y*size+x] = Black
+			}
+		}
+	}
+	var missed, total [2]float64 // 背景, 輪郭
+	for mask := range 8 {
+		r, err := Generate(Params{testURL, version, coding.L, mask, 1, target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, want := range target {
+			if want == Unspecified || r.Control[i] == ControlFunction || r.Control[i] == ControlFixed {
+				continue
+			}
+			kind := 0
+			if isOutline(target, size, i) {
+				kind = 1
+			}
+			total[kind]++
+			if int8(r.Modules[i]) != want {
+				missed[kind]++
+			}
+		}
+	}
+	if background, outline := missed[0]/total[0], missed[1]/total[1]; outline >= background/2 {
+		t.Errorf("mismatch rate: outline %.3f, background %.3f", outline, background)
+	}
+}
+
 func TestGenerateIsDeterministic(t *testing.T) {
 	gen := func(seed int64) *Result {
 		r, err := Generate(Params{testURL, 5, coding.L, 3, seed, checkerTarget(5)})

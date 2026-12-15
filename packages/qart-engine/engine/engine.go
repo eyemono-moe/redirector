@@ -211,7 +211,11 @@ func fitTarget(plan *coding.Plan, data []byte, editStart, editEnd int, modules [
 			case m.mustBeZero:
 				candidates = append(candidates, candidate{bit, m, 1 << 30})
 			case target[m.index] != Unspecified:
-				candidates = append(candidates, candidate{bit, m, rng.Intn(1 << 30)})
+				priority := rng.Intn(1 << 28)
+				if isOutline(target, len(plan.Pixel), m.index) {
+					priority += 1 << 28
+				}
+				candidates = append(candidates, candidate{bit, m, priority})
 			}
 		}
 
@@ -255,6 +259,22 @@ func fitTarget(plan *coding.Plan, data []byte, editStart, editEnd int, modules [
 		copy(blockData, block.word)
 		dataStart += dataBytes
 	}
+}
+
+// isOutline は、周囲8モジュールに反対の色が指定されているかどうかを返す。
+//
+// 自由度は全モジュールを揃えるには足りないことが多い。
+// 輪郭を先に確定させると、不一致が背景や塗りの内側に寄り、同じ一致率でも形を読み取りやすい。
+func isOutline(target []int8, size, index int) bool {
+	x, y := index%size, index/size
+	for ny := max(y-1, 0); ny <= min(y+1, size-1); ny++ {
+		for nx := max(x-1, 0); nx <= min(x+1, size-1); nx++ {
+			if target[ny*size+nx] == 1-target[index] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // readDigits は可変領域を数字列として読み、1000以上になった組の番号も返す。
