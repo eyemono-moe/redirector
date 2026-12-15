@@ -1,5 +1,6 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
 	type CreateRedirect,
 	DestinationUrlSchema,
@@ -7,6 +8,7 @@ import {
 	type Redirect,
 } from "shared/schemas";
 import * as v from "valibot";
+import { shortUrl as toShortUrl } from "../lib/public-url";
 
 interface RedirectListItemProps {
 	redirect: Redirect;
@@ -55,7 +57,7 @@ export function RedirectListItem({
 		await onDelete(redirect.id);
 	};
 
-	const shortUrl = `${document.location.origin}/r/${redirect.id}`;
+	const shortUrl = toShortUrl(redirect.id);
 
 	return (
 		<li className="p-4 border border-gray-200 rounded-lg hover:border-gray-300 transition-colors">
@@ -195,6 +197,12 @@ export function RedirectListItem({
 					</>
 				) : (
 					<>
+						<Link
+							to={`/qr/${redirect.id}`}
+							className="px-3 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors text-sm"
+						>
+							QR code
+						</Link>
 						<button
 							type="button"
 							onClick={() => setIsEditing(true)}

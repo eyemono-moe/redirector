@@ -15,7 +15,8 @@ export const RedirectIdSchema = v.pipe(
 export const DestinationUrlSchema = v.pipe(
 	v.string("Destination URL is required"),
 	v.url("Must be a valid URL"),
-	v.custom((url) => {
+	v.custom<string>((url) => {
+		if (typeof url !== "string") return false;
 		try {
 			// グローバルなURLコンストラクタを使用（ブラウザ/Workers両対応）
 			const parsed = new URL(url);
