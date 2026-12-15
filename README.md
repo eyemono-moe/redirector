@@ -2,6 +2,13 @@
 
 URL redirector service built on Cloudflare Workers.
 
+## Prerequisites
+
+- Node.js and pnpm
+- Go (the version in `packages/qart-engine/go.mod`), used to build the QR code engine into WebAssembly
+
+`aqua install` installs pnpm and Go.
+
 ## Setup
 
 ### 1. Install dependencies
@@ -60,6 +67,7 @@ wrangler secret put ALLOWED_EMAILS
 
 - **Worker**: Hono API on Cloudflare Workers
 - **Dashboard**: React SPA with UnoCSS
+- **QArt engine**: Go compiled to WebAssembly, based on [rsc/qr](https://github.com/rsc/qr)
 - **Validation**: Valibot (shared between frontend and backend)
 - **State Management**: TanStack Query
 - **Forms**: TanStack Form
