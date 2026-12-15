@@ -1,4 +1,4 @@
-import { type PointerEvent, useState } from "react";
+import { type MouseEvent, useState } from "react";
 import type { VerifiedQArt } from "../engine/generate";
 import type { QArtError, QArtErrorCode } from "../engine/types";
 import type { QArtState } from "../hooks/useQArt";
@@ -124,7 +124,7 @@ function QrImage({
 				highlighted[i] >= 0 && highlighted[i] !== value ? 1 : 0,
 			)
 		: undefined;
-	const select = (event: PointerEvent<SVGSVGElement>) => {
+	const select = (event: MouseEvent<SVGSVGElement>) => {
 		const box = event.currentTarget.getBoundingClientRect();
 		const toCell = (position: number, length: number) =>
 			Math.floor((position / length) * total) - QUIET_ZONE;
@@ -133,8 +133,10 @@ function QrImage({
 		if (x >= 0 && x < size && y >= 0 && y < size) onSelect?.(y * size + x);
 	};
 	return (
+		// biome-ignore lint/a11y/useKeyWithClickEvents: 反転する位置をポインターで指すため、対応するキー操作がない
 		<svg
-			onPointerDown={onSelect && select}
+			// pointerdownでは、スクロールの始まりや右クリックでも反転してしまう
+			onClick={onSelect && select}
 			viewBox={`0 0 ${total} ${total}`}
 			shapeRendering="crispEdges"
 			role="img"
