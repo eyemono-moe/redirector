@@ -68,31 +68,67 @@ export function placeDesign(
 	return { canvas, clipped };
 }
 
-/** 生成エンジンに渡す、QRコードと同じ大きさの希望値を切り出す。 */
+/**
+ * QRコードと同じ大きさの希望値を切り出す。
+ * offset を指定すると、その分だけデザインを動かしてから切り出す。
+ */
 export function cropToVersion(
 	canvas: DesignCanvas,
 	version: number,
+	offset = { x: 0, y: 0 },
 ): Int8Array {
 	const size = moduleCount(version);
-	const offset = canvasOffset(version);
-	const target = new Int8Array(size * size);
+	const origin = canvasOffset(version);
+	const target = new Int8Array(size * size).fill(-1);
 	for (let y = 0; y < size; y++) {
-		const start = (y + offset) * CANVAS_SIZE + offset;
-		target.set(canvas.subarray(start, start + size), y * size);
+		const cy = y + origin - offset.y;
+		if (cy < 0 || cy >= CANVAS_SIZE) continue;
+		for (let x = 0; x < size; x++) {
+			const cx = x + origin - offset.x;
+			if (cx < 0 || cx >= CANVAS_SIZE) continue;
+			target[y * size + x] = canvas[cy * CANVAS_SIZE + cx];
+		}
 	}
 	return target;
 }
 
-/** 指定済みのピクセルがすべてQRコードの内側にあるかどうか */
-export function fitsVersion(canvas: DesignCanvas, version: number): boolean {
-	const min = canvasOffset(version);
-	const max = min + moduleCount(version);
-	return canvas.every((value, i) => {
-		if (value < 0) return true;
+/** キャンバス上の範囲。right と bottom は範囲に含まない */
+export interface CanvasBounds {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+/** 指定済みのピクセルを囲む範囲を返す。デザインが空なら undefined を返す。 */
+export function contentBounds(canvas: DesignCanvas): CanvasBounds | undefined {
+	let bounds: CanvasBounds | undefined;
+	canvas.forEach((value, i) => {
+		if (value < 0) return;
 		const x = i % CANVAS_SIZE;
 		const y = Math.floor(i / CANVAS_SIZE);
-		return x >= min && x < max && y >= min && y < max;
+		bounds ??= { left: x, top: y, right: x + 1, bottom: y + 1 };
+		bounds.left = Math.min(bounds.left, x);
+		bounds.right = Math.max(bounds.right, x + 1);
+		bounds.bottom = y + 1;
 	});
+	return bounds;
+}
+
+/** 範囲全体が収まる最小のVersionを返す。どれにも収まらなければ MAX_VERSION を返す。 */
+export function smallestVersion(bounds: CanvasBounds | undefined): number {
+	let version = MIN_VERSION;
+	if (!bounds) return version;
+	const start = Math.min(bounds.left, bounds.top);
+	const end = Math.max(bounds.right, bounds.bottom);
+	while (
+		version < MAX_VERSION &&
+		(start < canvasOffset(version) ||
+			end > canvasOffset(version) + moduleCount(version))
+	) {
+		version++;
+	}
+	return version;
 }
 
 /** 白と黒を入れ替える。未指定は変えない。 */

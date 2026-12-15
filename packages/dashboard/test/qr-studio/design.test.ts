@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
 	CANVAS_SIZE,
+	contentBounds,
 	cropToVersion,
-	fitsVersion,
 	invertPixels,
 	type PixelDesign,
 	placeDesign,
+	smallestVersion,
 } from "../../src/features/qr-studio/lib/design";
+import {
+	inverseRotation,
+	ROTATIONS,
+	rotateGrid,
+} from "../../src/features/qr-studio/lib/rotation";
 
 /** "#" は黒、"." は白、" " は未指定 */
 function parse(...rows: string[]): PixelDesign {
@@ -67,12 +73,41 @@ describe("cropToVersion", () => {
 	});
 });
 
-describe("fitsVersion", () => {
-	it("幅25のデザインはVersion 2に収まり、26は収まらない", () => {
-		const fits = (width: number) =>
-			fitsVersion(placeDesign(parse("#".repeat(width)), center).canvas, 2);
-		expect(fits(25)).toBe(true);
-		expect(fits(26)).toBe(false);
+describe("cropToVersion の offset", () => {
+	it("デザインを動かし、外から入る部分は未指定にする", () => {
+		const { canvas } = placeDesign(parse("#"), center);
+		const moved = cropToVersion(canvas, 10, { x: 2, y: -3 });
+		expect(specified(moved, CANVAS_SIZE)).toEqual({ "30,25": 1 });
+	});
+});
+
+describe("smallestVersion", () => {
+	it("幅25のデザインはVersion 2に、26はVersion 3に収まる", () => {
+		const version = (width: number) =>
+			smallestVersion(
+				contentBounds(placeDesign(parse("#".repeat(width)), center).canvas),
+			);
+		expect(version(25)).toBe(2);
+		expect(version(26)).toBe(3);
+		expect(version(57)).toBe(10);
+	});
+
+	it("空のデザインは最小のVersionに収まる", () => {
+		expect(contentBounds(placeDesign(parse("  "), center).canvas)).toBe(
+			undefined,
+		);
+		expect(smallestVersion(undefined)).toBe(2);
+	});
+});
+
+describe("rotateGrid", () => {
+	it("時計回りに回し、逆回転で元に戻る", () => {
+		const grid = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
+		expect([...rotateGrid(grid, 3, 90)]).toEqual([7, 4, 1, 8, 5, 2, 9, 6, 3]);
+		for (const rotation of ROTATIONS) {
+			const rotated = rotateGrid(grid, 3, rotation);
+			expect(rotateGrid(rotated, 3, inverseRotation(rotation))).toEqual(grid);
+		}
 	});
 });
 

@@ -7,6 +7,7 @@ import {
 	readPayload,
 } from "./qr-codewords";
 import { rasterize } from "./raster";
+import { inverseRotation, rotateGrid } from "./rotation";
 
 export interface Verification {
 	/** すべての検査を通ったかどうか。false の結果はエクスポートしてはならない */
@@ -28,11 +29,20 @@ const DECODE_SCALE = 4;
 export function verify(result: QArtResult, url: string): Verification {
 	const supported =
 		result.version >= 1 && result.version <= MAX_SUPPORTED_VERSION;
-	const functionPatterns = supported && hasValidFunctionPatterns(result);
+	// 符号の検査は、規格どおりの向きに戻して行う
+	const symbol = {
+		...result,
+		modules: rotateGrid(
+			result.modules,
+			result.size,
+			inverseRotation(result.rotation),
+		),
+	};
+	const functionPatterns = supported && hasValidFunctionPatterns(symbol);
 	const codewords =
 		functionPatterns &&
-		hasZeroSyndromes(result) &&
-		readPayload(result) === result.payload;
+		hasZeroSyndromes(symbol) &&
+		readPayload(symbol) === result.payload;
 
 	const image = rasterize(result.modules, result.size, DECODE_SCALE);
 	const text = jsQR(image.data, image.width, image.height, {

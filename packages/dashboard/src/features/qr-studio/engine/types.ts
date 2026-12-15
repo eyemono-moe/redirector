@@ -1,4 +1,5 @@
 import type { DesignCanvas } from "../lib/design";
+import type { Rotation } from "../lib/rotation";
 
 /** デザインの希望値。-1: 未指定、0: 白、1: 黒 */
 export type PixelState = -1 | 0 | 1;
@@ -23,14 +24,13 @@ export interface QArtRequest {
 	version: number | "auto";
 	errorCorrection: ErrorCorrection;
 	mask: number | "auto";
+	rotation: Rotation | "auto";
 	seed: number;
 	design: DesignCanvas;
-}
-
-export interface FixedVersionRequest extends Omit<QArtRequest, "design"> {
-	version: number;
-	/** 行優先で size * size 個の希望値 (PixelState) */
-	target: Int8Array;
+	/** デザインが収まる最小のVersion。version が "auto" のときは、これより小さくしない */
+	minVersion: number;
+	/** 再現しやすい位置にデザインを動かしてよいかどうか */
+	autoPosition: boolean;
 }
 
 export interface QArtResult {
@@ -40,6 +40,8 @@ export interface QArtResult {
 	size: number;
 	errorCorrection: ErrorCorrection;
 	mask: number;
+	/** QRコードを回転させた角度。modules と control は回転後のもの */
+	rotation: Rotation;
 	/** 行優先。1が黒 */
 	modules: Uint8Array;
 	/** 行優先の ModuleControl */

@@ -1,19 +1,27 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { generateVerified } from "../../src/features/qr-studio/engine/generate";
 import type { QArtResult } from "../../src/features/qr-studio/engine/types";
 import { verify } from "../../src/features/qr-studio/lib/validation";
 import { checkerTarget, loadEngine, URL_UNDER_TEST } from "./helpers";
 
 let valid: QArtResult;
 beforeAll(async () => {
-	valid = generateVerified(await loadEngine(), {
-		url: URL_UNDER_TEST,
+	const engine = await loadEngine();
+	const settings = {
 		version: 7,
 		errorCorrection: "L",
 		mask: 2,
-		seed: 1,
-		target: checkerTarget(7),
-	}).result;
+	} as const;
+	valid = {
+		...settings,
+		...engine({
+			...settings,
+			url: URL_UNDER_TEST,
+			seed: 1,
+			target: checkerTarget(7),
+		}),
+		rotation: 0,
+		matchRate: null,
+	};
 });
 
 function flip(x: number, y: number): QArtResult {
@@ -43,6 +51,14 @@ describe("verify", () => {
 		const verification = verify(flip(x, y), URL_UNDER_TEST);
 		expect(verification.functionPatterns).toBe(false);
 		expect(verification.ok).toBe(false);
+	});
+
+	it("回転の向きが記録と異なれば拒否する", () => {
+		expect(verify({ ...valid, rotation: 90 }, URL_UNDER_TEST)).toMatchObject({
+			ok: false,
+			functionPatterns: false,
+			decoded: true,
+		});
 	});
 
 	it("payloadや短縮URLが異なれば拒否する", () => {
