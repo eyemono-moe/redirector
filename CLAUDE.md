@@ -127,10 +127,12 @@ React SPA for managing redirects:
 
 1. **Routing** (React Router with `/admin` basename):
    - `/admin/` → Dashboard page (requires Clerk authentication)
+   - `/admin/qr/:id` → QR Studio, lazy-loaded (requires Clerk authentication)
 
 2. **Authentication**:
    - Uses `@clerk/clerk-react` (`ClerkProvider`, `SignedIn`, `SignedOut`, `RedirectToSignIn`)
    - Publishable key from `VITE_CLERK_PUBLISHABLE_KEY` environment variable
+   - `VITE_PUBLIC_ORIGIN` (optional) overrides the origin of short URLs. QR codes for localhost or private addresses cannot be exported
 
 3. **API Communication**:
    - Fetches from `/api/*` endpoints (same origin as Worker)
@@ -152,6 +154,7 @@ Generates QR codes that resemble a design **without any code errors**, by choosi
 In `packages/dashboard/src/features/qr-studio/`:
 
 - `engine/qart-adapter.ts` is the entry point for UI code. It runs the engine in a Web Worker and returns only verified results
+- Every design is drawn on a fixed 57×57 canvas (`lib/design.ts`) whose center is the center of the QR code at any version. Pixels are `-1` (unspecified), `0` (white) or `1` (black); unspecified is not white
 - `lib/validation.ts` and `lib/qr-codewords.ts` verify results independently of the engine. A code that decodes is not necessarily free of errors, so the Reed-Solomon syndromes are checked too. Do not share tables or logic with the engine
 
 ### Key Implementation Details
