@@ -1,5 +1,6 @@
 import {
 	type PointerEvent,
+	type RefObject,
 	useEffect,
 	useEffectEvent,
 	useRef,
@@ -80,7 +81,13 @@ export function PixelEditor({
 	const [color, setColor] = useState<Color>("black");
 	const [showGrid, setShowGrid] = useState(true);
 	const [zoom, setZoom] = useState("1");
-	const edit = (next: DesignCanvas) => onChange(commit(history, next));
+	const stroke = useRef<Stroke>(null);
+	// ストロークは描き始めた時点の絵に描き足し、終わったときに全体を記録する。
+	// 途中で履歴が変わると上書きしてしまうため、描いている間はほかの操作を受け付けない
+	const change = (next: History) => {
+		if (!stroke.current) onChange(next);
+	};
+	const edit = (next: DesignCanvas) => change(commit(history, next));
 
 	const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
 		if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -92,8 +99,8 @@ export function PixelEditor({
 			return;
 		}
 		const key = event.key.toLowerCase();
-		if (key === "z") onChange(event.shiftKey ? redo(history) : undo(history));
-		else if (key === "y") onChange(redo(history));
+		if (key === "z") change(event.shiftKey ? redo(history) : undo(history));
+		else if (key === "y") change(redo(history));
 		else return;
 		event.preventDefault();
 	});
@@ -122,6 +129,7 @@ export function PixelEditor({
 			<EditorCanvas
 				design={history.present}
 				onEdit={edit}
+				stroke={stroke}
 				tool={tool}
 				value={COLOR_VALUES[color]}
 				version={version}
@@ -137,7 +145,7 @@ export function PixelEditor({
 				<button
 					type="button"
 					disabled={history.past.length === 0}
-					onClick={() => onChange(undo(history))}
+					onClick={() => change(undo(history))}
 					className={secondaryButtonClass}
 				>
 					Undo
@@ -145,7 +153,7 @@ export function PixelEditor({
 				<button
 					type="button"
 					disabled={history.future.length === 0}
-					onClick={() => onChange(redo(history))}
+					onClick={() => change(redo(history))}
 					className={secondaryButtonClass}
 				>
 					Redo
@@ -198,6 +206,7 @@ interface Stroke {
 function EditorCanvas({
 	design,
 	onEdit,
+	stroke,
 	tool,
 	value,
 	version,
@@ -208,6 +217,8 @@ function EditorCanvas({
 	design: DesignCanvas;
 	/** 1ストロークにつき1回、終わったときに呼ぶ */
 	onEdit: (design: DesignCanvas) => void;
+	/** 描いている途中のストローク。描いていない間は null */
+	stroke: RefObject<Stroke | null>;
 	tool: Tool;
 	value: PixelState;
 	version: number;
@@ -216,7 +227,6 @@ function EditorCanvas({
 	zoom: number;
 }) {
 	const ref = useRef<HTMLCanvasElement>(null);
-	const stroke = useRef<Stroke>(null);
 	/** 描いている途中の表示内容 */
 	const [draft, setDraft] = useState<DesignCanvas>();
 	const size = moduleCount(version);
