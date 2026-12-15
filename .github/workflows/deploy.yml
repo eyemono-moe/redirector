@@ -32,8 +32,6 @@ jobs:
 
       - name: Build project
         run: pnpm build
-        env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
 
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
@@ -42,11 +40,10 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: 'packages/worker'
           command: deploy
+          # 未設定のものがあるとデプロイ前に失敗する
           secrets: |
-            CLERK_PUBLISHABLE_KEY
-            CLERK_SECRET_KEY
-            ALLOWED_EMAILS
+            TEAM_DOMAIN
+            POLICY_AUD
         env:
-          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          TEAM_DOMAIN: ${{ secrets.TEAM_DOMAIN }}
+          POLICY_AUD: ${{ secrets.POLICY_AUD }}

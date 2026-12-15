@@ -1,21 +1,25 @@
 import react from "@vitejs/plugin-react";
 import UnoCSS from "unocss/vite";
 import { defineConfig } from "vite";
+import { devAccess } from "./dev-access";
 
 export default defineConfig({
-	plugins: [react(), UnoCSS()],
+	// JSやCSSもCloudflare Accessの保護対象（/admin 配下）に含める
+	base: "/admin/",
+	plugins: [react(), UnoCSS(), devAccess()],
 	build: {
-		outDir: "../../dist",
+		outDir: "../../dist/admin",
 		emptyOutDir: true,
 	},
 	server: {
+		// dev-access.ts が発行するJWTのissuerと一致させるため固定する
+		port: 5173,
+		strictPort: true,
 		proxy: {
 			"/api": {
 				target: "http://localhost:8787",
 				changeOrigin: true,
 			},
-			// リダイレクトのプレビュー用（/:id）
-			// ただし、/admin, /assets は除外
 		},
 	},
 });

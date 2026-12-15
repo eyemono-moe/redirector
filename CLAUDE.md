@@ -7,13 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A URL redirector service built on Cloudflare Workers using Hono framework. The application is structured as a **pnpm workspace monorepo** with these packages:
 
 - **packages/worker/**: Hono API (Cloudflare Workers)
-  - Public redirect functionality (`/:id` → stored destination URL)
-  - Admin API for managing redirects (protected by Clerk authentication)
-  - Organization-based authorization (only specific Clerk organization IDs can access admin features)
+  - Public redirect functionality (`/r/:id` → stored destination URL)
+  - Admin API for managing redirects (protected by Cloudflare Access)
+  - Verifies the Cloudflare Access JWT for `/admin` and `/api`
 
 - **packages/dashboard/**: React SPA (Admin UI)
   - Dashboard for managing redirects
-  - Clerk authentication integration
+  - No login screen or session handling of its own (Cloudflare Access does both)
   - Built with Vite and deployed as static assets via Workers Static Assets
 
 - **packages/qart-engine/**: QArt QR code engine (Go, compiled to WebAssembly)
@@ -62,8 +62,8 @@ cd packages/worker && pnpm cf-typegen
 - **Backend Runtime**: Cloudflare Workers
 - **Backend Framework**: Hono
 - **Frontend**: React + Vite
-- **Build Tool**: Vite with `@cloudflare/vite-plugin`
-- **Authentication**: Clerk (`@hono/clerk-auth` for backend, `@clerk/clerk-react` for frontend)
+- **Build Tool**: Vite
+- **Authentication**: Cloudflare Access (JWT verified in the Worker with `jose`)
 - **Storage**: Cloudflare KV (Workers KV namespace binding)
 - **Static Assets**: Cloudflare Workers Static Assets
 
@@ -74,7 +74,8 @@ redirector/
 ├── packages/
 │   ├── worker/          # Hono API (Cloudflare Workers)
 │   │   ├── src/
-│   │   │   └── index.ts
+│   │   │   ├── index.ts
+│   │   │   └── access.ts    # Cloudflare Access JWT verification
 │   │   ├── wrangler.jsonc
 │   │   └── package.json
 │   └── dashboard/       # React SPA
@@ -82,9 +83,10 @@ redirector/
 │       │   ├── main.tsx
 │       │   ├── App.tsx
 │       │   └── pages/
+│       ├── dev-access.ts    # Local stand-in for Cloudflare Access (dev server only)
 │       ├── index.html
 │       └── package.json
-├── dist/                # Dashboard build output (referenced by worker assets)
+├── dist/admin/          # Dashboard build output (worker assets directory is dist/)
 ├── pnpm-workspace.yaml
 └── package.json
 ```
@@ -95,28 +97,30 @@ The worker logic is in `packages/worker/src/index.ts`. It defines a Hono app wit
 
 1. **Bindings** (environment variables/resources):
    - `REDIRECTS`: KV namespace for storing redirect mappings
-   - `CLERK_PUBLISHABLE_KEY`: Clerk public key
-   - `CLERK_SECRET_KEY`: Clerk secret key
-   - `ALLOWED_EMAILS`: Comma-separated list of email addresses allowed to access admin features (e.g., "<user1@example.com>,<user2@example.com>")
+   - `TEAM_DOMAIN`: Cloudflare Access team domain, the JWT issuer (`https://<team-name>.cloudflareaccess.com`)
+   - `POLICY_AUD`: AUD tag of the Access application, the JWT audience
    - `ASSETS`: Fetcher binding for static assets (Dashboard build output)
 
-2. **Route Order** (important for correct behavior):
-   - `/` → redirects to `/admin/`
-   - `/r/:id` → redirect lookup in KV
-   - `/api/*` → authenticated admin API endpoints
-   - Other routes → delegated to static assets (React SPA)
+2. **Routes**:
+   - `/` → redirects to `/admin/` (public)
+   - `/r/:id` → redirect lookup in KV (public)
+   - `/api/*` → admin API (`requireAccess`)
+   - `/admin`, `/admin/*` → dashboard static assets (`requireAccess`)
+   - Anything else → 404. Never add a catch-all that serves `ASSETS` without `requireAccess`.
 
 3. **Workers Static Assets Configuration** (`packages/worker/wrangler.jsonc`):
-   - `assets.directory`: `../../dist` (Dashboard build output)
-   - `assets.run_worker_first`: `["/", "/api/*", "/r/*"]` - Worker processes these routes before serving static assets
-   - `assets.not_found_handling`: `"single-page-application"` - SPA routing support
+   - `assets.directory`: `../../dist` (the dashboard is built into `dist/admin`)
+   - `assets.run_worker_first`: `true` - the Worker authenticates requests before any asset is served
 
 4. **Authentication Flow**:
-   - Clerk middleware applied globally via `app.use('*', clerkMiddleware())`
-   - `requireAuth` middleware enforces email-based access control
-   - Allowed email addresses are specified via `ALLOWED_EMAILS` environment variable (comma-separated)
+   - Cloudflare Access protects `/admin` and `/api` on the custom domain. Allowed emails are managed in the Access policy, not in this repository.
+   - `requireAccess` (`src/access.ts`) verifies the `Cf-Access-Jwt-Assertion` header: signature (team JWKS), issuer, audience, expiration. It fails closed if `TEAM_DOMAIN` or `POLICY_AUD` is missing.
+   - `ctx.access` cannot be used: Cloudflare does not pass it to Workers with Static Assets.
+   - Never trust other `Cf-Access-*` headers such as `Cf-Access-Authenticated-User-Email`; they are not signed.
+   - Keep `workers_dev` and `preview_urls` set to `false`.
 
 5. **Admin API Endpoints** (all require authentication):
+   - `GET /api/me` - Email address of the signed-in user
    - `GET /api/redirects` - List all redirects
    - `POST /api/redirects/:id` - Create redirect (validates ID format: `^[a-zA-Z0-9_-]+$`, 409 if the ID exists)
    - `PUT /api/redirects/:id` - Update redirect (404 if the ID does not exist). Omitting `memo` keeps the stored memo; an empty string removes it
@@ -127,21 +131,22 @@ The worker logic is in `packages/worker/src/index.ts`. It defines a Hono app wit
 React SPA for managing redirects:
 
 1. **Routing** (React Router with `/admin` basename):
-   - `/admin/` → Dashboard page (requires Clerk authentication)
-   - `/admin/qr/:id` → QR Studio, lazy-loaded (requires Clerk authentication)
+   - `/admin/` → Dashboard page
+   - `/admin/qr/:id` → QR Studio, lazy-loaded
+   - Vite `base` is `/admin/`, so JS and CSS are also behind Access
 
 2. **Authentication**:
-   - Uses `@clerk/clerk-react` (`ClerkProvider`, `SignedIn`, `SignedOut`, `RedirectToSignIn`)
-   - Publishable key from `VITE_CLERK_PUBLISHABLE_KEY` environment variable
+   - Sign out is a link to `/cdn-cgi/access/logout`
+   - When the session has expired, `apiFetch` throws `SessionExpiredError` and the UI offers a page reload, which sends the user through the Access login
    - `VITE_PUBLIC_ORIGIN` (optional) overrides the origin of short URLs. QR codes for localhost or private addresses cannot be exported
 
 3. **API Communication**:
-   - Fetches from `/api/*` endpoints (same origin as Worker)
+   - Always use `apiFetch` (`src/api/client.ts`) for `/api/*` (same origin as Worker)
    - No CORS configuration needed (deployed together)
 
 4. **Build Output**:
-   - Built to `../../dist` (root dist directory)
-   - Worker's `assets.directory` points to this location
+   - Built to `../../dist/admin`
+   - Worker's `assets.directory` points to its parent, `dist`
 
 ### QArt Engine (`packages/qart-engine/`)
 
@@ -165,7 +170,7 @@ In `packages/dashboard/src/features/qr-studio/`:
 - **ID Constraints**: Redirect IDs must match `/^[a-zA-Z0-9_-]+$/` pattern
 - **KV Data Format**: The value is the plain destination URL. The optional admin memo is stored in the entry's KV metadata as `{ memo }`. `put()` without metadata erases it, so write through `saveRedirect()`
 - **Memo Constraints**: At most 200 characters, because KV metadata is limited to 1024 bytes of JSON
-- **Static Assets Delegation**: Routes not matching `/`, `/r/*`, or `/api/*` are served by static assets (React SPA)
+- **Static Assets Delegation**: Only `/admin/*` is served by static assets, after authentication. Paths under it that match no file (except `/admin/assets/*`) return `index.html`, so that client-side routes can be opened directly
 
 ### Cloudflare Workers Configuration
 
@@ -177,69 +182,26 @@ In `packages/dashboard/src/features/qr-studio/`:
 
 #### Required Environment Variables
 
-The Worker requires the following environment variables:
-
-- `CLERK_PUBLISHABLE_KEY`: Clerk publishable key (public, can be in vars)
-- `CLERK_SECRET_KEY`: Clerk secret key (sensitive, managed as secret)
-- `ALLOWED_EMAILS`: Comma-separated list of allowed email addresses (e.g., "<user1@example.com>,<user2@example.com>")
+The Worker requires `TEAM_DOMAIN` and `POLICY_AUD` (see Bindings above). They are declared in `secrets.required` in `wrangler.jsonc`, so `pnpm cf-typegen` generates the same types with or without `.env.local`. The dashboard needs no environment variables.
 
 #### Local Development Setup
 
-1. Copy the example environment file:
+```bash
+cp packages/worker/.env.local.example packages/worker/.env.local
+pnpm dev  # Open http://localhost:5173/admin/
+```
 
-   ```bash
-   cp packages/worker/.env.local.example packages/worker/.env.local
-   ```
-
-2. Edit `packages/worker/.env.local` with your actual values:
-
-   ```bash
-   CLERK_PUBLISHABLE_KEY=pk_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   CLERK_SECRET_KEY=sk_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   ALLOWED_EMAILS=admin@example.com,another@example.com
-   ```
-
-3. For the Dashboard, create `packages/dashboard/.env.local`:
-
-   ```bash
-   VITE_CLERK_PUBLISHABLE_KEY=pk_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   ```
+`packages/dashboard/dev-access.ts` stands in for Cloudflare Access: it publishes a JWKS and adds a signed JWT to `/api` requests on the Vite dev server. Its issuer and audience must match `.env.local`. The Worker has no authentication bypass, so do not add one for local development or tests; sign a real JWT instead (see `packages/worker/test/accessToken.ts`).
 
 **Note**: `.env.local` is gitignored and should never be committed.
 
 #### Production Deployment (GitHub Actions)
 
-Environment variables for production are managed through **GitHub Secrets** to prevent them from being overwritten during CI/CD deployments.
+`.github/workflows/deploy.yml` deploys on every push to `main` and sets these **GitHub Secrets** on the Worker as secrets:
 
-**Why GitHub Secrets?**
-When deploying via `wrangler deploy`, any environment variables not defined in `wrangler.jsonc` or passed via the deployment process will be **removed** from the Worker. This means manually setting variables in the Cloudflare dashboard will result in them being deleted on the next deployment.
+- `TEAM_DOMAIN`
+- `POLICY_AUD`
 
-**Setup GitHub Secrets:**
+It also uses `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The workflow fails before deploying if `TEAM_DOMAIN` or `POLICY_AUD` is empty.
 
-1. Go to your GitHub repository → Settings → Secrets and variables → Actions
-2. Add the following secrets:
-   - `CLERK_PUBLISHABLE_KEY`: Your production Clerk publishable key
-   - `CLERK_SECRET_KEY`: Your production Clerk secret key
-   - `ALLOWED_EMAILS`: Comma-separated list of allowed emails
-   - `VITE_CLERK_PUBLISHABLE_KEY`: Same as CLERK_PUBLISHABLE_KEY (for Dashboard build)
-   - `CLOUDFLARE_API_TOKEN`: Your Cloudflare API token
-   - `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare account ID
-
-The GitHub Actions workflow (`.github/workflows/deploy.yml`) automatically:
-
-- Sets `CLERK_PUBLISHABLE_KEY` as a var
-- Sets `CLERK_SECRET_KEY` and `ALLOWED_EMAILS` as encrypted secrets
-
-**Manual Secret Management** (if needed):
-
-To manually update secrets in production:
-
-```bash
-cd packages/worker
-
-# Update individual secrets
-echo "sk_live_xxxxx" | wrangler secret put CLERK_SECRET_KEY
-echo "admin@example.com,user@example.com" | wrangler secret put ALLOWED_EMAILS
-```
-
-To modify which users can access admin features, update the `ALLOWED_EMAILS` GitHub Secret or use the manual method above.
+See `README.md` for the Cloudflare Zero Trust setup and the steps for migrating from Clerk.

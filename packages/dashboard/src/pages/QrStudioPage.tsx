@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import { SessionExpiredError } from "../api/client";
 import { fetchRedirects } from "../api/redirects";
+import { SessionExpired } from "../components/SessionExpired";
 import { QrStudio } from "../features/qr-studio/components/QrStudio";
 import { shortUrl } from "../lib/public-url";
 
@@ -32,6 +34,9 @@ function Content({ id }: { id: string }) {
 
 	if (isPending) return <p>Loading...</p>;
 	// 再取得に失敗しても、取得済みの一覧があれば編集を続けられるようにする
+	if (!redirects && error instanceof SessionExpiredError) {
+		return <SessionExpired />;
+	}
 	if (!redirects) return <p role="alert">Error: {error?.message}</p>;
 	if (!redirects.some((redirect) => redirect.id === id)) {
 		return <p role="alert">Redirect “{id}” was not found.</p>;

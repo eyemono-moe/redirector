@@ -1,4 +1,3 @@
-import { UserButton, useUser } from "@clerk/clerk-react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,6 +7,8 @@ import {
 	RedirectIdSchema,
 } from "shared/schemas";
 import * as v from "valibot";
+import { SessionExpiredError } from "../api/client";
+import { fetchMe } from "../api/me";
 import {
 	createRedirect,
 	deleteRedirect,
@@ -15,6 +16,7 @@ import {
 	updateRedirect,
 } from "../api/redirects";
 import { RedirectListItem } from "../components/RedirectListItem";
+import { SessionExpired } from "../components/SessionExpired";
 
 const CreateRedirectFormSchema = v.object({
 	id: RedirectIdSchema,
@@ -23,8 +25,9 @@ const CreateRedirectFormSchema = v.object({
 });
 
 export default function Dashboard() {
-	const { user } = useUser();
 	const queryClient = useQueryClient();
+
+	const { data: me } = useQuery({ queryKey: ["me"], queryFn: fetchMe });
 
 	const {
 		data: redirects = [],
@@ -91,7 +94,19 @@ export default function Dashboard() {
 	};
 
 	if (isPending) return <div className="p-8">Loading...</div>;
+	if (error instanceof SessionExpiredError)
+		return (
+			<div className="p-8">
+				<SessionExpired />
+			</div>
+		);
 	if (error) return <div className="p-8">Error: {error.message}</div>;
+
+	const isSessionExpired = [
+		createMutation.error,
+		updateMutation.error,
+		deleteMutation.error,
+	].some((e) => e instanceof SessionExpiredError);
 
 	return (
 		<div className="min-h-screen bg-gray-50">
@@ -101,24 +116,19 @@ export default function Dashboard() {
 						<h1 className="text-2xl font-bold text-gray-900">
 							Redirects Management
 						</h1>
-						{user && (
-							<p className="text-sm text-gray-600 mt-1">
-								Welcome back,{" "}
-								{user.fullName || user.emailAddresses[0]?.emailAddress}
-							</p>
-						)}
+						{me && <p className="text-sm text-gray-600 mt-1">{me.email}</p>}
 					</div>
-					<UserButton
-						appearance={{
-							elements: {
-								avatarBox: "w-10 h-10",
-							},
-						}}
-					/>
+					<a
+						href="/cdn-cgi/access/logout"
+						className="px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors"
+					>
+						Sign out
+					</a>
 				</div>
 			</header>
 
 			<main className="max-w-800px mx-auto p-4 sm:p-8 space-y-4 sm:space-y-8">
+				{isSessionExpired && <SessionExpired />}
 				<section className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
 					<h2 className="text-xl font-semibold mb-4 text-gray-900">
 						Create New Redirect
