@@ -55,6 +55,10 @@ export default function App() {
 							onChange={(e) => setInput(e.target.value)}
 							className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 						/>
+						<p className="text-sm text-gray-600">
+							Your URL and design stay in your browser.{" "}
+							<TextLink href="#privacy">Privacy</TextLink>
+						</p>
 						<div id="url-note" className="space-y-4">
 							{error && <Notice tone="error">{error}</Notice>}
 							{!parsed.ok && (
@@ -80,34 +84,69 @@ export default function App() {
 						</div>
 					</Section>
 				</QrStudio>
+				<Privacy />
 			</main>
 			<footer className="max-w-1200px mx-auto px-4 pb-8 sm:px-8 text-xs text-gray-500 space-y-2">
 				<p>
-					Everything runs in your browser. Your URL and design are not sent to a
-					server.
-				</p>
-				<p>
 					Based on{" "}
-					<FooterLink href="https://research.swtch.com/qart">
-						QArt Codes
-					</FooterLink>{" "}
+					<TextLink href="https://research.swtch.com/qart">QArt Codes</TextLink>{" "}
 					by Russ Cox. QR Code is a registered trademark of DENSO WAVE
 					INCORPORATED.
 				</p>
 				<p className="flex flex-wrap gap-4">
-					<FooterLink href="https://github.com/eyemono-moe/redirector">
+					<TextLink href="#privacy">Privacy</TextLink>
+					<TextLink href="https://github.com/eyemono-moe/redirector">
 						Source code
-					</FooterLink>
-					<FooterLink href="/third-party-licenses.txt">
+					</TextLink>
+					<TextLink href="/third-party-licenses.txt">
 						Third-party licenses
-					</FooterLink>
+					</TextLink>
 				</p>
 			</footer>
 		</div>
 	);
 }
 
-function FooterLink({ href, children }: { href: string; children: string }) {
+function Privacy() {
+	return (
+		<div id="privacy" className="mt-4 sm:mt-6">
+			<Section title="Privacy">
+				<ul className="list-disc pl-5 space-y-2 text-sm text-gray-600">
+					<li>
+						QR codes are created entirely in your browser. The URL, text and
+						pixel art you enter are never sent to a server.
+					</li>
+					<li>
+						This site has no analytics, ads or accounts. It does not save what
+						you enter, so your design is gone when you close or reload the page.
+					</li>
+					<li>
+						The QR code opens your URL directly. This site is not involved when
+						someone scans it and cannot track scans.
+					</li>
+					<li>
+						The site is hosted on Cloudflare. Like any web host, Cloudflare
+						processes basic request data, such as your IP address and browser
+						type, to deliver and protect the pages. See the{" "}
+						<TextLink href="https://www.cloudflare.com/privacypolicy/">
+							Cloudflare Privacy Policy
+						</TextLink>
+						.
+					</li>
+				</ul>
+				<p className="text-sm text-gray-600">
+					Questions? Open an issue on{" "}
+					<TextLink href="https://github.com/eyemono-moe/redirector/issues">
+						GitHub
+					</TextLink>
+					.
+				</p>
+			</Section>
+		</div>
+	);
+}
+
+function TextLink({ href, children }: { href: string; children: string }) {
 	return (
 		<a href={href} className="underline hover:text-gray-700">
 			{children}

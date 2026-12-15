@@ -177,7 +177,7 @@ The package exports TypeScript source and has no build of its own; the app that 
 ### QR Site (`packages/qr-site/`)
 
 - Wraps `QrStudio` with a URL field. `src/lib/parse-url.ts` decides which URLs are accepted; URLs with a fragment are rejected because the design needs it
-- The page promises that nothing is sent to a server, and the Content Security Policy in `public/_headers` enforces it. Do not add analytics or other external requests without changing both
+- The page promises that nothing is sent to a server, and the Content Security Policy in `public/_headers` enforces it. Do not add analytics, browser storage or external requests without updating the Privacy section in `src/App.tsx` and the policy
 - A push to `main` deploys it in a separate job of `.github/workflows/deploy.yml`
 
 ### Key Implementation Details
