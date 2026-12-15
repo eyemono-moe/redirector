@@ -41,16 +41,20 @@ const ALIGN_OPTIONS = [
 export function TextDesigner({
 	value,
 	offset,
+	generating,
 	onChange,
 }: {
 	value: TextDesign;
-	/** 自動配置で実際に動かした量 */
-	offset: { x: number; y: number };
+	/** 現在のデザインを自動配置で実際に動かした量。まだ結果がない間や、生成に失敗した場合は undefined */
+	offset: { x: number; y: number } | undefined;
+	/** 現在のデザインの結果を待っている */
+	generating: boolean;
 	onChange: (value: TextDesign) => void;
 }) {
 	const { settings, placement, autoPosition } = value;
 	const update = (changes: Partial<TextSettings>) =>
 		onChange({ ...value, settings: { ...settings, ...changes } });
+	const origin = autoPosition ? offset : placement;
 	const unsupported = unsupportedCharacters(settings);
 
 	return (
@@ -128,6 +132,9 @@ export function TextDesigner({
 			<CheckboxField
 				label="Find the best position automatically"
 				checked={autoPosition}
+				// 結果が出る前に手動へ切り替えると、今の位置を引き継げない。
+				// 生成に失敗した場合は引き継ぐ位置がないので、切り替えられるようにする
+				disabled={autoPosition && generating}
 				onChange={(autoPosition) =>
 					onChange({
 						...value,
@@ -140,8 +147,10 @@ export function TextDesigner({
 				}
 			/>
 			<MoveButtons
+				disabled={!origin}
 				onMove={(dx, dy) => {
-					const { x, y } = autoPosition ? offset : placement;
+					if (!origin) return;
+					const { x, y } = origin;
 					onChange({
 						...value,
 						autoPosition: false,

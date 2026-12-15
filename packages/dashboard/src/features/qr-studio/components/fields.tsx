@@ -106,10 +106,12 @@ export function StepperField({
 export function CheckboxField({
 	label,
 	checked,
+	disabled,
 	onChange,
 }: {
 	label: string;
 	checked: boolean;
+	disabled?: boolean;
 	onChange: (checked: boolean) => void;
 }) {
 	return (
@@ -117,6 +119,7 @@ export function CheckboxField({
 			<input
 				type="checkbox"
 				checked={checked}
+				disabled={disabled}
 				onChange={(e) => onChange(e.target.checked)}
 			/>
 			{label}
@@ -126,8 +129,10 @@ export function CheckboxField({
 
 /** デザイン全体を1モジュールずつ動かすボタン */
 export function MoveButtons({
+	disabled,
 	onMove,
 }: {
+	disabled?: boolean;
 	onMove: (dx: number, dy: number) => void;
 }) {
 	const directions = [
@@ -144,6 +149,7 @@ export function MoveButtons({
 					type="button"
 					aria-label={label}
 					title={label}
+					disabled={disabled}
 					onClick={() => onMove(dx, dy)}
 					className={secondaryButtonClass}
 				>

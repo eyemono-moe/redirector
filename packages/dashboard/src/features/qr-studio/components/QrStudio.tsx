@@ -80,7 +80,10 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 				<Section title="Design">
 					<TextDesigner
 						value={text}
-						offset={shown?.value.offset ?? { x: 0, y: 0 }}
+						offset={state.status === "ready" ? state.value.offset : undefined}
+						generating={
+							state.status === "loading" || state.status === "generating"
+						}
 						onChange={setText}
 					/>
 				</Section>
