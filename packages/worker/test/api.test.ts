@@ -288,4 +288,112 @@ describe("Admin API", () => {
 			expect(data).toEqual({ deleted: "nonexistent" });
 		});
 	});
+
+	const requestAsAdmin = (method: string, path: string, body?: unknown) =>
+		app.request(
+			`http://localhost${path}`,
+			{
+				method,
+				headers: {
+					"Content-Type": "application/json",
+					"X-Test-User-Id": "allowed-user",
+				},
+				body: body === undefined ? undefined : JSON.stringify(body),
+			},
+			testEnv,
+		);
+
+	describe("memo", () => {
+		const destination = "https://example.com";
+		const memo = "名刺のQRに使用";
+
+		it("should store the memo in metadata and keep the value a plain URL", async () => {
+			const res = await requestAsAdmin("POST", "/api/redirects/card", {
+				destination,
+				memo: `  ${memo}\n`,
+			});
+
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ id: "card", destination, memo });
+
+			const stored = await env.REDIRECTS.getWithMetadata("card");
+			expect(stored.value).toBe(destination);
+			expect(stored.metadata).toEqual({ memo });
+		});
+
+		it("should list redirects with and without a memo", async () => {
+			await env.REDIRECTS.put("card", destination, { metadata: { memo } });
+			await env.REDIRECTS.put("plain", destination);
+
+			const res = await requestAsAdmin("GET", "/api/redirects");
+
+			expect(await res.json()).toEqual([
+				{ id: "card", destination, memo },
+				{ id: "plain", destination },
+			]);
+		});
+
+		it("should update the memo", async () => {
+			await env.REDIRECTS.put("card", destination, { metadata: { memo } });
+
+			const res = await requestAsAdmin("PUT", "/api/redirects/card", {
+				destination,
+				memo: "ポスター用",
+			});
+
+			expect(await res.json()).toEqual({
+				id: "card",
+				destination,
+				memo: "ポスター用",
+			});
+			const stored = await env.REDIRECTS.getWithMetadata("card");
+			expect(stored.metadata).toEqual({ memo: "ポスター用" });
+		});
+
+		it("should keep the existing memo when memo is omitted", async () => {
+			await env.REDIRECTS.put("card", destination, { metadata: { memo } });
+
+			const res = await requestAsAdmin("PUT", "/api/redirects/card", {
+				destination: "https://new-url.com",
+			});
+
+			expect(await res.json()).toEqual({
+				id: "card",
+				destination: "https://new-url.com",
+				memo,
+			});
+			const stored = await env.REDIRECTS.getWithMetadata("card");
+			expect(stored.value).toBe("https://new-url.com");
+			expect(stored.metadata).toEqual({ memo });
+		});
+
+		it("should remove the memo when an empty string is given", async () => {
+			await env.REDIRECTS.put("card", destination, { metadata: { memo } });
+
+			const res = await requestAsAdmin("PUT", "/api/redirects/card", {
+				destination,
+				memo: "",
+			});
+
+			expect(await res.json()).toEqual({ id: "card", destination });
+			const stored = await env.REDIRECTS.getWithMetadata("card");
+			expect(stored.value).toBe(destination);
+			expect(stored.metadata).toBeNull();
+		});
+
+		it("should accept 200 multibyte characters and reject 201", async () => {
+			const accepted = await requestAsAdmin("POST", "/api/redirects/max", {
+				destination,
+				memo: "あ".repeat(200),
+			});
+			expect(accepted.status).toBe(200);
+
+			const rejected = await requestAsAdmin("POST", "/api/redirects/over", {
+				destination,
+				memo: "あ".repeat(201),
+			});
+			expect(rejected.status).toBe(400);
+			expect(await env.REDIRECTS.get("over")).toBeNull();
+		});
+	});
 });

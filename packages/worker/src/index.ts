@@ -13,6 +13,24 @@ import * as v from "valibot";
 
 const app = new Hono<{ Bindings: Env }>();
 
+// KVのmetadata。値にはリダイレクト先URLだけを保存し、付加情報はこちらに持つ
+type RedirectMetadata = { memo?: string };
+
+// metadataを渡さずにputすると既存のmetadataは消えるため、書き込みはここに集約する
+const saveRedirect = async (
+	kv: KVNamespace,
+	{ id, destination, memo }: Redirect,
+): Promise<Redirect> => {
+	if (!memo) {
+		await kv.put(id, destination);
+		return { id, destination };
+	}
+
+	const metadata: RedirectMetadata = { memo };
+	await kv.put(id, destination, { metadata });
+	return { id, destination, memo };
+};
+
 app.use("*", logger());
 
 // ─── リダイレクト /:id ───────────────────────────────────────────────────
@@ -97,10 +115,11 @@ app.get("/api/redirects", requireAuth, async (c) => {
 	const list = await c.env.REDIRECTS.list();
 
 	const entries: Redirect[] = await Promise.all(
-		list.keys.map(async ({ name }) => ({
-			id: name,
-			destination: (await c.env.REDIRECTS.get(name)) || "",
-		})),
+		list.keys.map(async ({ name }) => {
+			const { value, metadata } =
+				await c.env.REDIRECTS.getWithMetadata<RedirectMetadata>(name);
+			return { id: name, destination: value || "", memo: metadata?.memo };
+		}),
 	);
 
 	return c.json(entries);
@@ -114,7 +133,7 @@ app.post(
 	sValidator("param", v.object({ id: RedirectIdSchema })),
 	async (c) => {
 		const { id } = c.req.valid("param");
-		const { destination } = c.req.valid("json");
+		const { destination, memo } = c.req.valid("json");
 
 		// 既存のIDが存在する場合はエラー
 		const existing = await c.env.REDIRECTS.get(id);
@@ -127,9 +146,9 @@ app.post(
 			);
 		}
 
-		await c.env.REDIRECTS.put(id, destination);
-
-		return c.json({ id, destination });
+		return c.json(
+			await saveRedirect(c.env.REDIRECTS, { id, destination, memo }),
+		);
 	},
 );
 
@@ -141,10 +160,11 @@ app.put(
 	sValidator("param", v.object({ id: RedirectIdSchema })),
 	async (c) => {
 		const { id } = c.req.valid("param");
-		const { destination } = c.req.valid("json");
+		const { destination, memo } = c.req.valid("json");
 
 		// 既存のIDが存在しない場合はエラー
-		const existing = await c.env.REDIRECTS.get(id);
+		const { value: existing, metadata } =
+			await c.env.REDIRECTS.getWithMetadata<RedirectMetadata>(id);
 		if (!existing) {
 			return c.json(
 				{
@@ -154,9 +174,13 @@ app.put(
 			);
 		}
 
-		await c.env.REDIRECTS.put(id, destination);
-
-		return c.json({ id, destination });
+		return c.json(
+			await saveRedirect(c.env.REDIRECTS, {
+				id,
+				destination,
+				memo: memo ?? metadata?.memo,
+			}),
+		);
 	},
 );
 

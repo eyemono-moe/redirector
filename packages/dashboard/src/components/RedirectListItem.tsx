@@ -1,13 +1,18 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { DestinationUrlSchema, type Redirect } from "shared/schemas";
+import {
+	type CreateRedirect,
+	DestinationUrlSchema,
+	MemoSchema,
+	type Redirect,
+} from "shared/schemas";
 import * as v from "valibot";
 import { shortUrl as toShortUrl } from "../lib/public-url";
 
 interface RedirectListItemProps {
 	redirect: Redirect;
-	onUpdate: (id: string, destination: string) => Promise<void>;
+	onUpdate: (id: string, data: CreateRedirect) => Promise<void>;
 	onDelete: (id: string) => Promise<void>;
 	isUpdating: boolean;
 	isDeleting: boolean;
@@ -16,6 +21,7 @@ interface RedirectListItemProps {
 
 const UpdateRedirectFormSchema = v.object({
 	destination: DestinationUrlSchema,
+	memo: MemoSchema,
 });
 
 export function RedirectListItem({
@@ -31,11 +37,12 @@ export function RedirectListItem({
 	const form = useForm({
 		defaultValues: {
 			destination: redirect.destination,
+			memo: redirect.memo ?? "",
 		},
 		validationLogic: revalidateLogic(),
 		validators: { onDynamic: UpdateRedirectFormSchema },
 		onSubmit: async ({ value }) => {
-			await onUpdate(redirect.id, value.destination);
+			await onUpdate(redirect.id, value);
 			setIsEditing(false);
 		},
 	});
@@ -126,6 +133,40 @@ export function RedirectListItem({
 						</button>
 					)}
 				</div>
+
+				{(isEditing || redirect.memo) && (
+					<div>
+						<div className="text-xs text-gray-500 mb-1">Memo</div>
+						{isEditing ? (
+							<form.Field name="memo">
+								{(field) => (
+									<div>
+										<textarea
+											aria-label="Memo"
+											value={field.state.value}
+											onChange={(e) => field.handleChange(e.target.value)}
+											onBlur={field.handleBlur}
+											placeholder="e.g. Used for the QR code on my business card"
+											rows={2}
+											className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+										/>
+										{field.state.meta.errors.length > 0 && (
+											<div className="text-red-500 text-xs mt-1">
+												{field.state.meta.errors.map((err) => (
+													<div key={err?.message}>{err?.message}</div>
+												))}
+											</div>
+										)}
+									</div>
+								)}
+							</form.Field>
+						) : (
+							<div className="text-sm text-gray-700 whitespace-pre-wrap break-words">
+								{redirect.memo}
+							</div>
+						)}
+					</div>
+				)}
 			</div>
 
 			<div className="flex justify-end gap-2 mt-3 pt-3 border-t border-gray-200">

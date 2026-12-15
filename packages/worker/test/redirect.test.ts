@@ -20,6 +20,18 @@ describe("Redirect functionality", () => {
 			expect(res.headers.get("Location")).toBe("https://example.com");
 		});
 
+		it("should redirect without exposing the memo", async () => {
+			await env.REDIRECTS.put("with-memo", "https://example.com", {
+				metadata: { memo: "secret memo" },
+			});
+
+			const res = await app.request("http://localhost/r/with-memo", {}, env);
+
+			expect(res.status).toBe(302);
+			expect(res.headers.get("Location")).toBe("https://example.com");
+			expect(await res.text()).not.toContain("secret memo");
+		});
+
 		it("should return 404 when ID does not exist", async () => {
 			const res = await app.request(
 				"http://localhost/r/nonexistent-id",
