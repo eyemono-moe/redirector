@@ -2,9 +2,11 @@ import { useMemo, useState } from "react";
 import { isPrivateUrl } from "../../../lib/public-url";
 import type { QArtRequest } from "../engine/types";
 import { useQArt } from "../hooks/useQArt";
+import { type AutoPin, applyPin, changePinned, pinTo } from "../lib/auto-pin";
 import {
 	contentBounds,
 	cropToVersion,
+	type DesignCanvas,
 	MAX_VERSION,
 	placeDesign,
 	smallestVersion,
@@ -55,6 +57,11 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 	const [pixels, setPixels] = useState(createHistory);
 	const [text, setText] = useState(() => initialText(id));
 	const [settings, setSettings] = useState(INITIAL_SETTINGS);
+	const [pin, setPin] = useState<AutoPin>({});
+	const activeSettings = useMemo(
+		() => (mode === "pixel" ? applyPin(settings, pin) : settings),
+		[mode, settings, pin],
+	);
 
 	const placedText = useMemo(
 		() => placeText(text.settings, text.placement),
@@ -78,9 +85,9 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 			design: canvas,
 			minVersion,
 			autoPosition,
-			...settings,
+			...activeSettings,
 		}),
-		[url, canvas, minVersion, autoPosition, settings],
+		[url, canvas, minVersion, autoPosition, activeSettings],
 	);
 	const { state, shown, retry } = useQArt(request);
 	const isPrivate = isPrivateUrl(url);
@@ -92,16 +99,19 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 			shown.value.offset,
 		);
 
+	const enterPixelMode = (canvas: DesignCanvas) => {
+		setMode("pixel");
+		if (shown) setPin(pinTo(shown.value.result, canvas));
+	};
 	const changeMode = (next: Mode) => {
-		setMode(next);
-		if (next !== "pixel" || !shown) return;
-		// 描いている間に編集範囲や固定パターンの位置が変わらないよう、自動で選ばれた値に固定する
-		const { version, rotation } = shown.value.result;
-		setSettings({
-			...settings,
-			version: settings.version === "auto" ? version : settings.version,
-			rotation: settings.rotation === "auto" ? rotation : settings.rotation,
-		});
+		if (next === "pixel") enterPixelMode(pixels.present);
+		else setMode(next);
+	};
+
+	const changeSettings = (next: QArtSettings) => {
+		const changed = changePinned(settings, pin, activeSettings, next);
+		setSettings(changed.settings);
+		setPin(changed.pin);
 	};
 
 	const editAsPixels = () => {
@@ -112,7 +122,7 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 			{ x: 0, y: 0, scale: 1 },
 		);
 		setPixels(commit(pixels, canvas));
-		changeMode("pixel");
+		enterPixelMode(canvas);
 	};
 
 	return (
@@ -167,14 +177,16 @@ export function QrStudio({ id, url }: { id: string; url: string }) {
 							history={pixels}
 							onChange={setPixels}
 							version={
-								settings.version === "auto" ? MAX_VERSION : settings.version
+								activeSettings.version === "auto"
+									? MAX_VERSION
+									: activeSettings.version
 							}
 							result={shown?.value.result}
 						/>
 					)}
 				</Section>
 				<Section title="QR code settings">
-					<QrSettings value={settings} onChange={setSettings} />
+					<QrSettings value={activeSettings} onChange={changeSettings} />
 				</Section>
 			</div>
 			<div className="space-y-4 sm:space-y-6 min-w-0 lg:sticky lg:top-6">

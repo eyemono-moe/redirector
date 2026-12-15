@@ -1,4 +1,4 @@
-/** 1つだけ選べるボタンの列 */
+/** 1つだけ選べるボタンの列。選択中のボタンを押しても onChange は呼ばない */
 export function ToggleGroup<T extends string>({
 	label,
 	value,
@@ -18,7 +18,9 @@ export function ToggleGroup<T extends string>({
 					key={option.value}
 					type="button"
 					aria-pressed={option.value === value}
-					onClick={() => onChange(option.value)}
+					onClick={() => {
+						if (option.value !== value) onChange(option.value);
+					}}
 					className={`px-3 py-1.5 text-sm rounded transition-colors ${
 						option.value === value
 							? "bg-white text-gray-900 shadow-sm font-medium"
