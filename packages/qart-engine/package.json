@@ -1,0 +1,15 @@
+{
+	"name": "qart-engine",
+	"type": "module",
+	"private": true,
+	"version": "0.0.0",
+	"license": "BSD-3-Clause",
+	"exports": {
+		"./qart.wasm": "./dist/qart.wasm",
+		"./wasm_exec.js": "./dist/wasm_exec.js"
+	},
+	"scripts": {
+		"build": "node scripts/build.mjs",
+		"test": "go vet ./engine && go test ./engine"
+	}
+}
