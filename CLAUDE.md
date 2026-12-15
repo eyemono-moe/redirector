@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A URL redirector service built on Cloudflare Workers using Hono framework. The application is structured as a **pnpm workspace monorepo** with two packages:
+A URL redirector service built on Cloudflare Workers using Hono framework. The application is structured as a **pnpm workspace monorepo** with these packages:
 
 - **packages/worker/**: Hono API (Cloudflare Workers)
   - Public redirect functionality (`/:id` → stored destination URL)
@@ -15,6 +15,11 @@ A URL redirector service built on Cloudflare Workers using Hono framework. The a
   - Dashboard for managing redirects
   - Clerk authentication integration
   - Built with Vite and deployed as static assets via Workers Static Assets
+
+- **packages/qart-engine/**: QArt QR code engine (Go, compiled to WebAssembly)
+  - Runs in the browser, inside a Web Worker started by the dashboard
+
+- **packages/shared/**: Valibot schemas shared by the worker and the dashboard
 
 ## Development Commands
 
@@ -29,12 +34,18 @@ pnpm dev
 pnpm dev:worker     # Worker dev server
 pnpm dev:dashboard  # Dashboard dev server (Vite)
 
-# Build all packages
+# Build all packages (requires Go for packages/qart-engine)
 pnpm build
 
 # Build individual packages
 pnpm build:worker
-pnpm build:dashboard
+pnpm build:dashboard  # also builds the engine
+pnpm build:engine     # Go -> packages/qart-engine/dist/qart.wasm
+
+# Lint, type check (dashboard and shared), test
+pnpm check
+pnpm typecheck
+pnpm test             # run `pnpm build` first: worker tests need dist/
 
 # Deploy to Cloudflare Workers (builds and deploys)
 pnpm deploy
@@ -128,6 +139,20 @@ React SPA for managing redirects:
 4. **Build Output**:
    - Built to `../../dist` (root dist directory)
    - Worker's `assets.directory` points to this location
+
+### QArt Engine (`packages/qart-engine/`)
+
+Generates QR codes that resemble a design **without any code errors**, by choosing the digits in the URL fragment (`https://<origin>/r/<id>#<digits>`). Never draw over the finished modules to improve the match; error correction must not be used to hide the design.
+
+- `engine/`: the algorithm, ported from `rsc.io/qr/qart` (which is `package main` and cannot be imported). QR encoding itself comes from `rsc.io/qr/coding`
+- `cmd/wasm/`: JavaScript bindings. Keep the signature in sync with `packages/dashboard/src/features/qr-studio/engine/qart-wasm.ts`
+- `dist/` is not committed. `wasm_exec.js` must come from the same Go version as the WASM, so the build script copies it
+- When adding or updating a dependency that is shipped to the browser with the engine, update `packages/dashboard/public/third-party-licenses.txt`
+
+In `packages/dashboard/src/features/qr-studio/`:
+
+- `engine/qart-adapter.ts` is the entry point for UI code. It runs the engine in a Web Worker and returns only verified results
+- `lib/validation.ts` and `lib/qr-codewords.ts` verify results independently of the engine. A code that decodes is not necessarily free of errors, so the Reed-Solomon syndromes are checked too. Do not share tables or logic with the engine
 
 ### Key Implementation Details
 
