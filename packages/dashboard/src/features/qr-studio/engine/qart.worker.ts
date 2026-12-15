@@ -1,5 +1,5 @@
 import wasmUrl from "qart-engine/qart.wasm?url";
-import { generateVerified } from "./generate";
+import { generateFromDesign } from "./generate";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 import { loadQArtEngine } from "./qart-wasm";
 import { QArtError } from "./types";
@@ -23,7 +23,7 @@ self.addEventListener(
 	async ({ data: { id, request } }: MessageEvent<WorkerRequest>) => {
 		let response: WorkerResponse;
 		try {
-			const value = generateVerified(await engine, request);
+			const value = generateFromDesign(await engine, request);
 			response = { id, ok: true, value };
 		} catch (error) {
 			response = {

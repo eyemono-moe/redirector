@@ -1,13 +1,21 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { generateVerified } from "../../src/features/qr-studio/engine/generate";
+import {
+	generateFromDesign,
+	generateVerified,
+} from "../../src/features/qr-studio/engine/generate";
 import type { QArtEngine } from "../../src/features/qr-studio/engine/qart-wasm";
 import {
 	type ErrorCorrection,
+	type FixedVersionRequest,
 	ModuleControl,
 	QArtError,
-	type QArtRequest,
 } from "../../src/features/qr-studio/engine/types";
+import {
+	emptyCanvas,
+	placeDesign,
+} from "../../src/features/qr-studio/lib/design";
 import { matchRate } from "../../src/features/qr-studio/lib/match-rate";
+import { renderText } from "../../src/features/qr-studio/lib/text-design";
 import { verify } from "../../src/features/qr-studio/lib/validation";
 import {
 	blankTarget,
@@ -21,7 +29,9 @@ beforeAll(async () => {
 	engine = await loadEngine();
 });
 
-function request(overrides: Partial<QArtRequest> = {}): QArtRequest {
+function request(
+	overrides: Partial<FixedVersionRequest> = {},
+): FixedVersionRequest {
 	const version = overrides.version ?? 6;
 	return {
 		url: URL_UNDER_TEST,
@@ -125,6 +135,55 @@ describe("QArtエンジン", () => {
 			"invalid-argument",
 		);
 		expect(generateVerified(engine, request()).verification.ok).toBe(true);
+	});
+});
+
+describe("generateFromDesign", () => {
+	const base = {
+		url: URL_UNDER_TEST,
+		version: "auto",
+		errorCorrection: "L",
+		mask: "auto",
+		seed: 1,
+	} as const;
+
+	it("複数行の文字を、十分な一致率で再現できるVersionを自動で選ぶ", () => {
+		const text = renderText({
+			text: "eyemono\nmoe",
+			font: "3x5",
+			letterSpacing: 1,
+			lineSpacing: 1,
+			align: "center",
+			margin: 1,
+			inverted: false,
+		});
+		const { canvas } = placeDesign(text, { x: 0, y: 0, scale: 1 });
+		const { result } = generateFromDesign(engine, { ...base, design: canvas });
+		expect(result.matchRate).toBeGreaterThanOrEqual(0.95);
+		const smaller = generateFromDesign(engine, {
+			...base,
+			version: result.version - 1,
+			design: canvas,
+		}).result;
+		expect(smaller.matchRate).toBeLessThan(0.95);
+	});
+
+	it("デザインが空なら、URLが収まる最小のVersionを選ぶ", () => {
+		const request = { ...base, design: emptyCanvas() };
+		expect(generateFromDesign(engine, request).result.version).toBe(2);
+		expect(
+			generateFromDesign(engine, { ...request, errorCorrection: "H" }).result
+				.version,
+		).toBe(4);
+	});
+
+	it("どのVersionにもURLが収まらなければ容量不足になる", () => {
+		const url = URL_UNDER_TEST + "a".repeat(250);
+		expect(
+			errorCode(() =>
+				generateFromDesign(engine, { ...base, url, design: emptyCanvas() }),
+			),
+		).toBe("capacity");
 	});
 });
 

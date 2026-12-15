@@ -1,3 +1,5 @@
+import type { DesignCanvas } from "../lib/design";
+
 /** デザインの希望値。-1: 未指定、0: 白、1: 黒 */
 export type PixelState = -1 | 0 | 1;
 
@@ -18,10 +20,15 @@ export const ModuleControl = {
 export interface QArtRequest {
 	/** フラグメントを含まない短縮URL */
 	url: string;
-	version: number;
+	version: number | "auto";
 	errorCorrection: ErrorCorrection;
 	mask: number | "auto";
 	seed: number;
+	design: DesignCanvas;
+}
+
+export interface FixedVersionRequest extends Omit<QArtRequest, "design"> {
+	version: number;
 	/** 行優先で size * size 個の希望値 (PixelState) */
 	target: Int8Array;
 }
